@@ -214,15 +214,19 @@ function pose(g, dt) {
       case 'aposta': R[0] += -.3 * w; break;
       case 'festa': if (u.p.style === 'joao') { to(-2.3, 0, -.5 + s * .05); hx -= .3 * w; hz += .16 * w; mh = 1 + 2 * w; break; } R = [-1.22 - 1.7 * w, 0, -.32 + .6 * w]; L = [-1.22 - 1.7 * w, 0, .32 - .6 * w]; g.position.y = u.y + Math.abs(Math.sin(u.t * 9)) * .13 * w; mh = 1 + 3 * w; break;
       case 'truco': { const up = step(0, .28, k) * (1 - step(.4, .52, k)), bate = step(.42, .52, k) * (1 - step(.8, 1, k)); g.position.y = (u.y || 0) + .42 * up; R = [-1.22 - 1.75 * up + .45 * bate, 0, -.32 + .2 * up]; L = [-1.22 - 1.75 * up + .45 * bate, 0, .32 - .2 * up]; hx += -.28 * up + .2 * bate; mh = 1 + 3 * Math.min(1, up + bate); break; } // levanta e bate as duas mãos na mesa
+      case 'bebe': to(-2.45, 0, -.5); hx -= .34 * w; mh = 1 + 1.4 * w; break;
       case 'triste': hx += .5 * w; break;
     }
     if (a.k >= 1) { u.act = null; g.position.y = u.y || 0; }
   }
   if (u.talk > 0) { u.talk -= dt; mh = 1 + 2.4 * Math.abs(Math.sin(u.t * 15)); }
+  if (u.tonto) { hz += Math.sin(t * 1.7) * .15 * u.tonto; hx += Math.cos(t * 1.3) * .07 * u.tonto; } // a pinga vai subindo
+  if (u.roda) { hz += Math.sin(u.t * 9) * .38 * u.roda; hx += Math.cos(u.t * 9) * .3 * u.roda; } if (u.cai) { R = [-2.7, 0, -1.1]; L = [-2.7, 0, 1.1]; mh = 2; }
   hx += u.fold * .1;
   head.rotation.set(hx, hy, hz); arms[1].rotation.set(...R); arms[0].rotation.set(...L); mouth.scale.set(mw, u.p.smile ? 1 + (mh - 1) * .3 : mh, 1);
-  g.rotation.x = -.13 * u.fold;
-  u.blink -= dt; const b = u.blink < .12 ? .1 : 1; if (u.blink < 0) u.blink = 2 + Math.random() * 3;
+  g.rotation.x = u.cai ? -1.45 * u.cai : -.13 * u.fold; g.rotation.z = Math.sin(t * .95) * .05 * (u.tonto || 0) * (u.cai ? 0 : 1);
+  if (u.cai) { const a = -1.45 * u.cai, py = -2.3, pz = -.55, dy = py - (py * Math.cos(a) - pz * Math.sin(a)), dz = pz - (py * Math.sin(a) + pz * Math.cos(a)); g.position.set(u.bx + Math.sin(g.rotation.y) * dz, dy + .12 * u.cai, u.bz + Math.cos(g.rotation.y) * dz); }
+  u.blink -= dt; const b = u.blink < .12 || u.cai > .5 ? .1 : u.tonto > .45 ? .72 : 1; if (u.blink < 0) u.blink = 2 + Math.random() * 3;
   for (const e of eyes) e.scale.y = b * (u.fold ? .65 : 1);
   brows[0].rotation.z = -u.mood * .3; brows[1].rotation.z = u.mood * .3; brows.forEach(x => x.position.y = .76 + (u.mood < 0 ? .06 : 0));
 }
@@ -314,8 +318,9 @@ export function createScene(canvas, cen) {
   const rim = new T.Mesh(new T.TorusGeometry(1, .035, 12, 96), mat('#d9dee2', { metalness: .9, roughness: .25 })); rim.rotation.x = Math.PI / 2; rim.position.y = -.05; table.add(rim);
   const FERRO = mat('#a9b0b5', { metalness: .85, roughness: .32 }); cyl(G, .16, .16, 2.1, FERRO, 0, -1.2, 0, 32); cyl(G, .9, 1, .1, FERRO, 0, -2.24, 0, 48);
   const CHOPP = phys('#f5ad1c', { transparent: true, opacity: .9, roughness: .06, clearcoat: 1, clearcoatRoughness: .03, emissive: '#7a3c00', emissiveIntensity: .35, envMapIntensity: 1.6 });
-  const props = new T.Group(), play = new T.Group(); G.add(props, play);
-  const S = { seats: [], rx: 2.9, rz: 2.2, board: [], hole: {}, bets: {}, pot: null, K: 2, tb: [], ui: 200, portrait: false, pad: 0, onframe: null };
+  const props = new T.Group(), play = new T.Group(), copos = new T.Group(); G.add(props, play, copos);
+  const VIDRO = phys('#dfeee9', { transparent: true, opacity: .13, roughness: .1, envMapIntensity: .3, depthWrite: false }), PINGA = phys('#a83c04', { roughness: .35, envMapIntensity: .3, emissive: '#7a2600', emissiveIntensity: .3 }), ARO = phys('#f4fbf8', { roughness: .2 }), aroG = new T.TorusGeometry(.112, .011, 8, 24);
+  const S = { seats: [], rx: 2.9, rz: 2.2, board: [], hole: {}, bets: {}, pot: null, K: 2, tb: [], doses: {}, tonto: 0, cai: 0, pinga: false, ui: 200, portrait: false, pad: 0, onframe: null };
   const v = new T.Vector3();
   cenario(cen);
   const lemon = new T.Group(); cyl(lemon, .15, .15, .07, '#3f9d3a', 0, .035, 0, 24); cyl(lemon, .125, .125, .075, '#d6ec8a', 0, .036, 0, 24); for (let i = 0; i < 3; i++) box(lemon, .24, .004, .012, '#f6ffd9', 0, .076, 0, .001).rotation.y = i * Math.PI / 3; lemon.visible = false; G.add(lemon);
@@ -332,10 +337,10 @@ export function createScene(canvas, cen) {
     S.seats.forEach((s, i) => {
       s.a = n > 1 ? -sp + 2 * sp * i / (n - 1) : 0;
       const p = at(s.a, 1); const d = Math.hypot(p.x, p.z); p.multiplyScalar((d + (s.g.userData.p.largo ? .72 : .52)) / d);
-      s.g.position.set(p.x, 0, p.z); s.g.userData.y = 0; s.g.rotation.order = 'YXZ'; s.g.rotation.y = Math.atan2(-p.x, -p.z + (S.portrait ? 1.2 : 1.6)); const z = S.portrait ? .84 : 1; s.g.scale.setScalar(z); s.g.userData.legs.scale.y = (2.3 / z - .78) / 1.52; // os pés chegam ao chão
+      s.g.position.set(p.x, 0, p.z); s.g.userData.y = 0; s.g.userData.bx = p.x; s.g.userData.bz = p.z; s.g.rotation.order = 'YXZ'; s.g.rotation.y = Math.atan2(-p.x, -p.z + (S.portrait ? 1.2 : 1.6)); const z = S.portrait ? .84 : 1; s.g.scale.setScalar(z); s.g.userData.legs.scale.y = (2.3 / z - .78) / 1.52; // os pés chegam ao chão
     });
     props.clear();
-    S.seats.forEach((s, i) => { if (S.portrait && Math.abs(s.a) > 1.5) return; const p = at(s.a + (s.a < 0 ? -1 : 1) * .22, .86); const gl = new T.Group(); gl.position.copy(p); cyl(gl, .1, .075, .26, CHOPP, 0, .13, 0, 24); cyl(gl, .102, .1, .06, '#fffbe8', 0, .28, 0, 24); props.add(gl); });
+    S.seats.forEach((s, i) => { if (S.pinga || S.portrait && Math.abs(s.a) > 1.5) return; const p = at(s.a + (s.a < 0 ? -1 : 1) * .22, .86); const gl = new T.Group(); gl.position.copy(p); cyl(gl, .1, .075, .26, CHOPP, 0, .13, 0, 24); cyl(gl, .102, .1, .06, '#fffbe8', 0, .28, 0, 24); props.add(gl); });
     const bt = (x, z) => { const b = new T.Group(); b.position.set(x * S.rx, 0, z * S.rz); cyl(b, .13, .13, .5, GLASS('#6b320c'), 0, .25, 0, 28); cyl(b, .05, .13, .22, GLASS('#6b320c'), 0, .6, 0, 28); cyl(b, .05, .05, .18, GLASS('#6b320c'), 0, .79, 0, 20); cyl(b, .134, .134, .22, '#fff4d6', 0, .26, 0, 28); cyl(b, .1355, .1355, .07, '#c62d22', 0, .26, 0, 28); props.add(b); };
     bt(-.42, -.6); if (!S.portrait && qual !== 'praia') bt(-.52, -.52);
     if (qual === 'praia') { const c = new T.Group(); c.position.set(-.1 * S.rx, 0, -.74 * S.rz); c.scale.setScalar(.85); ball(c, .23, '#6fa03a', 0, .21, 0, 1, 1.05, 1); cyl(c, .13, .17, .06, '#f3efd8', 0, .42, 0, 18); const k = cyl(c, .014, .014, .42, '#e0402f', .05, .58, 0, 8); k.rotation.z = -.25; props.add(c); }
@@ -354,20 +359,27 @@ export function createScene(canvas, cen) {
   // carta jogada fica entre o centro e quem jogou, apoiada para dar leitura; i = null é a vira
   const tpos = i => { const p = i == null ? new T.Vector3(0, 0, .15) : i < 0 ? new T.Vector3(0, 0, S.rz * .56) : at(angle(i), .32 + .22 * Math.min(1, Math.abs(angle(i)))); p.y = .02 + Math.sin(TILT) * .44 * .9; return p; };
   const betp = i => i < 0 ? new T.Vector3(0, 0, S.rz * .8) : at(far(i, .2), .5);
+  // copinhos de pinga: dois de fundo, ao lado de cada pessoa. O índice k conta do último a ser bebido
+  const dpos = (i, k) => { const a = i < 0 ? 0 : far(i, -.3), p = i < 0 ? new T.Vector3(1.02, 0, S.rz * .74) : at(a, .85), c = (k >> 1) * .27, f = (k & 1) * .27; if (i < 0) { p.x += c; p.z -= f; } else { const l = angle(i) < 0 ? -1 : 1, n = Math.hypot(p.x, p.z); p.x += l * Math.cos(a) * c - p.x / n * f; p.z += l * Math.sin(a) * c - p.z / n * f; } return p; };
+  const boca = i => { if (i < 0) return new T.Vector3(.1, 1.1, S.rz + 2.3); const g = S.seats[i].g, z = g.scale.x; return new T.Vector3(g.position.x + Math.sin(g.rotation.y) * .72 * z, .92 * z, g.position.z + Math.cos(g.rotation.y) * .72 * z); };
+  const vazio = c => { c.children[1].visible = false; c.rotation.set(Math.PI, 0, 0); c.position.y = .28; };
+  const alto = (i, o) => { const k = 1 - o.n / o.l.length; if (i < 0) S.tonto = k; else if (S.seats[i]) S.seats[i].g.userData.tonto = k; };
   function place() { // reposiciona tudo ao mudar a tela
+    for (const i in S.doses) S.doses[i].l.forEach((c, k) => { const p = dpos(+i, k); c.position.set(p.x, c.children[1].visible ? 0 : .28, p.z); }); for (const i in S.pal) if (S.pal[i]) S.pal[i].position.copy(ppos(+i));
     S.board.forEach((c, i) => c.position.copy(bpos(i))); S.tb.forEach(x => x.c.position.copy(tpos(x.i)));
     for (const i in S.hole) S.hole[i].forEach((c, k) => c.position.copy(hpos(+i, k, c.userData.open)));
     for (const i in S.bets) S.bets[i].position.copy(betp(+i)); if (S.pot) S.pot.position.copy(potp()); if (S.dealer != null) lemon.position.copy(lem(S.dealer));
   }
   const potp = () => new T.Vector3(0, 0, S.portrait ? -.35 : -.25);
   const lem = i => i < 0 ? new T.Vector3(-.95, 0, S.rz * .8) : at(far(i, S.portrait ? .34 : .27), .84);
+  const ppos = i => i < 0 ? new T.Vector3(-.3, 0, S.rz * .84) : at(far(i, S.portrait ? .3 : .24), .6);
   const CC = ['#d8352a', '#2a86b8', '#2f8f4e', '#fff4d6'];
   function caps(n, bb) { const g = new T.Group(); let c = Math.min(24, Math.max(1, Math.round(n / bb * 1.5))); const per = 6; for (let i = 0; i < c; i++) { const s = i / per | 0, m = add(g, capGeo, CC[(s * 3 + i) % 4], (s % 3 - (Math.min(3, Math.ceil(c / per)) - 1) / 2) * .27, i % per * .058, (s / 3 | 0) * .26); m.rotation.y = i; } return g; }
 
   const api = {
     S, layout, tween, person, cenario,
     seat(list) { S.seats.forEach(s => G.remove(s.g)); S.seats = list.map(p => { const g = person(p); G.add(g); return { g, a: 0 }; }); layout(); },
-    clear() { play.clear(); S.board = []; S.tb = []; S.hole = {}; S.bets = {}; S.pot = null; },
+    clear() { play.clear(); S.board = []; S.tb = []; S.hole = {}; S.bets = {}; S.pot = null; S.pal = {}; },
     dealer(i) { S.dealer = i; lemon.visible = true; return move(lemon, lem(i), 350, .4); },
     dealTo(i, k, ms) { const c = card(); c.rotation.set(0, 0, 0); c.position.copy(S.dealer != null ? lem(S.dealer) : new T.Vector3()); c.position.y = .2; if (i < 0) { play.add(c); return move(c, new T.Vector3(k * .3 - .15, .4, S.rz + 1.6), ms, .5).then(() => play.remove(c)); } c.scale.setScalar(.72); play.add(c); (S.hole[i] ??= []).push(c); return move(c, hpos(i, k), ms, .5, [0, -angle(i) * .6 + (k ? -.12 : .12), 0]); },
     vira(x, ms) { const c = card(x); c.position.copy(S.dealer != null ? lem(S.dealer) : new T.Vector3()); c.position.y = .3; c.rotation.z = Math.PI; c.scale.setScalar(.9); play.add(c); S.tb.push({ i: null, c }); return move(c, tpos(null), ms, .7, [TILT, 0, 0]); },
@@ -383,6 +395,24 @@ export function createScene(canvas, cen) {
     async collect(pot, bb, ms) { const b = Object.values(S.bets); S.bets = {}; await Promise.all(b.map(g => move(g, potp(), ms, .2).then(() => play.remove(g)))); if (S.pot) play.remove(S.pot); S.pot = pot ? caps(pot, bb) : null; if (S.pot) { S.pot.position.copy(potp()); play.add(S.pot); } },
     async award(i, n, bb, ms) { const g = caps(n, bb); g.position.copy(potp()); play.add(g); if (S.pot) { play.remove(S.pot); S.pot = null; } await move(g, i < 0 ? new T.Vector3(0, .2, S.rz + 1.4) : at(angle(i), .95), ms, .6); play.remove(g); },
     act(i, n, d = 1.6) { const s = S.seats[i]; if (s) s.g.userData.act = { n, d, k: 0 }; },
+    // n copos cheios de um total; i = null tira todos
+    doses(i, n, tot) {
+      if (i == null) { copos.clear(); S.doses = {}; S.tonto = S.cai = 0; return; } const v = S.doses[i]; if (v && v.n === n) return; v?.l.forEach(c => copos.remove(c));
+      const o = S.doses[i] = { n, l: Array.from({ length: tot }, (_, k) => { const c = new T.Group(); cyl(c, .115, .085, .28, VIDRO, 0, .14, 0, 18).castShadow = false; cyl(c, .108, .082, .2, PINGA, 0, .12, 0, 18); const ar = new T.Mesh(aroG, ARO); ar.rotation.x = Math.PI / 2; ar.position.y = .28; c.add(ar); c.position.copy(dpos(i, k)); if (k >= n) vazio(c); copos.add(c); return c; }) }; alto(i, o);
+    },
+    async bebe(i, q, ms) { // vira q copos, um de cada vez
+      const o = S.doses[i]; for (; o && q > 0 && o.n > 0; q--) {
+        const c = o.l[--o.n], k = o.n, s = S.seats[i]; if (s) s.g.userData.act = { n: 'bebe', d: ms / 1000, k: 0 };
+        await move(c, boca(i), ms * .34, .15); await tween(ms * .3, e => { c.rotation.x = -1.9 * e; if (e > .6) c.children[1].visible = false; }); if (S.doses[i] !== o) return; const p = dpos(i, k); p.y = .28; await move(c, p, ms * .3, .2); vazio(c); alto(i, o);
+      }
+    },
+    // a cabeça roda e a pessoa cai para trás com cadeira e tudo; now = já estava no chão
+    async capota(i, now) {
+      const u = S.seats[i]?.g.userData; if (u) { u.fold = 0; u.act = null; if (now || calm) { u.cai = 1; return; } await tween(900, k => { u.roda = k; }); await tween(620, k => { u.cai = Math.max(.001, k * k); u.roda = 1 - k; }); u.roda = 0; return; }
+      if (now || calm) return; await tween(900, k => { S.cai = k * k * k; }); await tween(1300, () => {}); await tween(500, k => { S.cai = 1 - k; }); S.cai = S.tonto = 0;
+    },
+    // tampinhas do palpite: prata = falta fazer, dourada = já fez, vermelha = passou da conta
+    palpite(i, bid, made) { S.pal ??= {}; if (S.pal[i]) play.remove(S.pal[i]); const n = Math.max(bid, made), g = S.pal[i] = new T.Group(); for (let k = 0; k < n; k++) { const m = add(g, capGeo, k >= bid ? '#d8352a' : k < made ? '#ffc21f' : '#c9d2d6', (k % 3 - (Math.min(3, n) - 1) / 2) * .25, 0, (k / 3 | 0) * .25); m.rotation.y = k; } g.position.copy(ppos(i)); play.add(g); },
     // câmera chega perto de alguém (-1 = meio da mesa) e volta sozinha; treme = pancada na mesa
     foco(i, ms) { if (calm) return; const s = S.seats[i]; foc = { t: performance.now() + ms, p: s ? s.g.position.clone().setY(1.05) : new T.Vector3(0, .3, 0) }; },
     solta() { if (foc) foc.t = 0; },
@@ -391,7 +421,7 @@ export function createScene(canvas, cen) {
     set(i, o) { if (S.seats[i]) Object.assign(S.seats[i].g.userData, o); },
     gone(i, now) { const g = S.seats[i].g; if (now) { g.visible = false; return; } return tween(700, k => { g.position.y = -2.6 * k * k; }).then(() => { g.visible = false; }); },
     lookAt(i) { S.seats.forEach((s, j) => { const u = s.g.userData, p = i < 0 ? new T.Vector3(0, 0, 5) : S.seats[i]?.g.position; if (!p || j === i) { u.lookTo = 0; return; } let a = Math.atan2(p.x - s.g.position.x, p.z - s.g.position.z) - s.g.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); u.lookTo = Math.max(-.75, Math.min(.75, a)) * .7; }); },
-    screen(i, what) { if (what === 'bet') v.copy(betp(i)).setY(.35); else if (what === 'pot') v.copy(potp()).setY(.1); else if (what === 'vale') v.set(0, 0, S.tb.some(x => x.i == null) ? .5 : .1); else { const g = S.seats[i].g; v.copy(g.position).setY(what === 'top' ? 1.95 * g.scale.x : .02); } v.project(cam); return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight]; },
+    screen(i, what) { if (what === 'bet') v.copy(betp(i)).setY(.35); else if (what === 'pot') v.copy(potp()).setY(.1); else if (what === 'vale') v.set(0, 0, S.tb.some(x => x.i == null) ? .5 : .1); else { const g = S.seats[i].g; v.set(g.userData.bx, 0, g.userData.bz).setY(what === 'top' ? 1.95 * g.scale.x : .02); } v.project(cam); return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight]; },
     portraits(list) {
       const c = document.createElement('canvas'), r = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(224, 224, false); r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.1;
       const s = new T.Scene(), k = new T.PerspectiveCamera(24, 1, .1, 30); s.environment = room(r); s.environmentIntensity = .5; s.add(new T.HemisphereLight('#fff', '#a65', .95)); const b = new T.DirectionalLight('#9ccaff', 1.6); b.position.set(4, 3, -4); s.add(b); const l = new T.DirectionalLight('#fff0da', 2.1); l.position.set(-2, 4, 5); s.add(l); k.position.set(.5, 1.4, 5.7); k.lookAt(0, 1.18, 0);
@@ -407,6 +437,7 @@ export function createScene(canvas, cen) {
     env.tick(now);
     fk += ((foc && now < foc.t ? 1 : 0) - fk) * Math.min(1, dt * 7);
     if (S.cam) { cur.copy(S.cam); lk.copy(S.look); if (foc && fk > .002) { cur.lerp(foc.p, fk * .36); lk.lerp(foc.p, fk * .8); } if (!calm) { cur.x += mx * .7; cur.y -= my * .35; } if (cam.position.lengthSq() < .01) cam.position.copy(cur); cam.position.lerp(cur, Math.min(1, dt * (5 + fk * 6))); cam.lookAt(lk); }
+    if (!calm && S.tonto) cam.rotateZ(Math.sin(now / 1300) * .022 * S.tonto); if (S.cai) { cam.rotateX(S.cai * .85); cam.rotateZ(S.cai * .35); }
     if (tre) { const e = (now - tre.t) / tre.ms, k = e < 1 ? tre.f * (1 - Math.max(0, e)) ** 2 : 0; cam.rotateZ(Math.sin(now * .09) * k * .3); cam.rotateX(Math.sin(now * .11) * k * .22); play.position.y = props.position.y = Math.abs(Math.sin(now * .03)) * k * 1.4; if (e >= 1) tre = null; }
     S.onframe?.();
     if (q) post.begin(); else R.setRenderTarget(null);

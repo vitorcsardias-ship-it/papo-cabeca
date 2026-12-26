@@ -173,3 +173,13 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
 #reacoes{top:auto;bottom:calc(100% + 12px);flex-wrap:wrap;width:min(288px,calc(100vw - 86px));border-radius:16px;padding:6px;gap:4px;justify-content:center}#reacoes button.frase{width:auto;flex:1 1 46%;font-size:15px;background:var(--g2);padding:6px 8px;border-radius:8px}
 @media(max-height:560px){#reacoes{width:420px}#reacoes button.frase{flex:1 1 22%;font-size:13px;min-height:36px;height:36px}.quadro{padding-bottom:10px}.fotos{margin-top:-30px}.fotos img{width:60px;height:60px}.quadro h2{font-size:22px}}
 @media(prefers-reduced-motion:reduce){.confete{display:none}.quadro{animation:none}#grito.vai{animation:some 1.3s both}@keyframes some{0%,90%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-50%)}}}
+
+/* capote: copinhos e tampinhas */
+.copos{display:inline-flex;gap:3px;vertical-align:-2px}.copos i{width:10px;height:13px;border:1.5px solid currentColor;border-top:0;border-radius:1px 1px 3px 3px;background:linear-gradient(transparent 22%,#eda82a 22%)}.copos i.v{background:none;opacity:.45}.plate em{font-style:normal}
+#euFichas .copos i{width:15px;height:20px;border-width:2px}#eu .copos{color:var(--c)}
+#acoes .tampa{flex:0 0 52px;width:52px;height:52px;padding:0;border-radius:50%;background:radial-gradient(circle,#8f9a9e 0 52%,#6b7579 54% 66%,transparent 68%),repeating-conic-gradient(#b9c3c7 0 9deg,#7d878b 9deg 18deg);box-shadow:0 3px 5px rgba(0,0,0,.5)}
+#acoes .tampa[aria-pressed=true]{background:radial-gradient(circle,#ffd44d 0 52%,#c77f0c 54% 66%,transparent 68%),repeating-conic-gradient(#ffc21f 0 9deg,#c77f0c 9deg 18deg);translate:0 -5px}#acoes .vai{max-width:220px}
+#grito.longo{font-size:clamp(54px,15vw,140px)}
+@media(max-width:400px){#acoes:has(.tampa){gap:5px}#acoes .tampa{flex-basis:44px;width:44px;height:48px}#acoes .vai{font-size:16px}}
+.plate .copos{display:inline-flex}.plate .copos,.plate span:has(>.copos){font-size:0}.plate em{font-size:13px;margin-left:5px;vertical-align:1px}
+@media(max-height:560px){.plate .copos i{width:8px;height:11px;flex:none}}

@@ -2,7 +2,7 @@ import { Table, score, cat, handName, decide, HANDS, VAL, SUIT } from './poker.j
 import { PEOPLE, BY, TAUNT } from './people.js';
 import * as snd from './sound.js';
 import { connect, seal, open, pub, cid } from './net.js';
-import { MODES, novaMesa, regra, vidas, PONTOS, VIDAS } from './vazas.js';
+import { MODES, novaMesa, regra, DOSES, PONTOS, VIDAS } from './vazas.js';
 import { rodadas } from './modos.js';
 
 const $ = id => document.getElementById(id), pick = a => a[Math.random() * a.length | 0];
@@ -18,10 +18,10 @@ if (!MODES[opt.mode]) opt.mode = 'poker'; opt.reg = regra(opt.reg);
 const MO = g => MODES[g] ? g : 'poker', TR = g => !!MODES[g]?.truco, N = () => TR(opt.mode) ? opt.nt : opt.n, setN = n => { if (TR(opt.mode)) opt.nt = n > 1 ? 3 : 1; else opt.n = Math.min(6, Math.max(1, n | 0)); };
 // botões que trocam as regras da turma, e o resumo delas em uma linha
 function regBtns(after) {
-  const r = opt.reg, muda = o => { opt.reg = regra({ ...opt.reg, ...o }); save('opt', opt); after(); }, gira = (l, v) => l[(l.indexOf(v) + 1) % l.length], v = r.v || vidas(N() + 1);
-  return opt.mode === 'capote' ? [btn(`Vidas: ${v}`, () => muda({ v: gira(VIDAS, v) }))] : TR(opt.mode) ? [btn(`Vai até ${r.p} pontos`, () => muda({ p: gira(PONTOS, r.p) })), btn(`Carta virada: ${r.c ? 'vale' : 'não vale'}`, () => muda({ c: !r.c }))] : [];
+  const r = opt.reg, muda = o => { opt.reg = regra({ ...opt.reg, ...o }); save('opt', opt); after(); }, gira = (l, v) => l[(l.indexOf(v) + 1) % l.length], v = r.v || DOSES;
+  return opt.mode === 'capote' ? [btn(`Doses: ${v}`, () => muda({ v: gira(VIDAS, v) }))] : TR(opt.mode) ? [btn(`Vai até ${r.p} pontos`, () => muda({ p: gira(PONTOS, r.p) })), btn(`Carta virada: ${r.c ? 'vale' : 'não vale'}`, () => muda({ c: !r.c }))] : [];
 }
-const regTxt = (g, r, n) => { r = regra(r); return g === 'capote' ? ` ${r.v || vidas(n)} vidas para cada um.` : TR(g) ? ` Vai até ${r.p} pontos${r.c ? '' : ', sem carta virada'}.` : ''; };
+const regTxt = (g, r, n) => { r = regra(r); return g === 'capote' ? ` ${r.v || DOSES} doses para cada um.` : TR(g) ? ` Vai até ${r.p} pontos${r.c ? '' : ', sem carta virada'}.` : ''; };
 const VZ = () => G && G.mode !== 'poker', vivo = p => TR(G.mode) || p.stack > 0; // no truco ninguém sai da mesa por ficar zerado
 let sc, img = {}, G = null, run = 0, skip = false;
 const cardEl = (c, tag = 'div') => c == null ? `<${tag} class="card bk"></${tag}>` : `<${tag} class="card ${(c & 3) % 3 ? 'v' : ''}" aria-label="${VAL[c >> 2]} ${SUIT[c & 3]}"><b>${VAL[c >> 2]}</b><i>${SUIT[c & 3]}</i><em>${SUIT[c & 3]}</em></${tag}>`;
@@ -91,7 +91,7 @@ function sit(s) {
   G = { mode, reg: regra(s.reg), espia: !!s.espia, est: s.est || s.ids.map(() => ({ g: 0, t: 0, c: 0, z: 0, x: 0 })), cen: onde, d0, gid: s.gid, extra: s.extra || [], turn: turnOk(s.turn), role: s.role || 'solo', who: s.who || [], nm: s.nm || null, rot: s.rot || 0, ids: s.ids, t, hand: s.hand || 0, mut: s.mut, m: s.m || s.ids.map(() => 1), notes: s.notes || {}, in: t.p.map(p => TR(mode) || p.stack > 0), open: {}, used: {}, live: false, pot: 0, n: 0, pos: 0 };
   if (dlg.open) dlg.close();
   document.body.dataset.modo = mode === 'poker' ? 'poker' : 'vaza'; $('tento').hidden = mode === 'poker'; sc.S.K = 2; $('cartas').dataset.n = 2; $('bReage').hidden = $('lado').hidden = G.espia; $('reacoes').hidden = true;
-  sc.cenario(onde); sc.clear(); sc.seat(s.ids.slice(1).map(id => BY[id])); G.in.forEach((x, i) => { if (i && !x) sc.gone(i - 1, true); });
+  sc.cenario(onde); sc.clear(); sc.doses(null); sc.S.pinga = mode === 'capote'; sc.seat(s.ids.slice(1).map(id => BY[id])); G.in.forEach((x, i) => { if (i && !x) (mode === 'capote' ? sc.capota : sc.gone)(i - 1, true); }); if (VZ()) V.pinga();
   $('menu').hidden = true; $('topo').hidden = $('mesa').hidden = false; $('euImg').src = img[s.ids[0]]; $('euNome').textContent = nameOf(0); $('acoes').replaceChildren(); buildTags(); ui(); draw();
   ({ solo: loop, host: hostLoop, guest: follow })[G.role]().catch(e => { if (e !== STOP) { console.error(e); say('Deu ruim nesta mão. Abra o menu para sair da mesa.'); } });
 }
@@ -101,7 +101,7 @@ function newGame() {
   save('game', null); sit({ mode: opt.mode, reg: opt.reg, ids: [opt.me, ...o], mut: opt.mode === 'poker' && opt.mut });
 }
 function revanche() { save('game', null); sit({ mode: G.mode, reg: G.reg, ids: G.ids, mut: G.mut }); } // mesma turma, tudo zerado
-async function leaveSeat(i) { G.in[i] = false; if (!i) { snd.fx('lose'); G.t.p[0].cards = []; talk(0, VZ() ? 'Acabaram minhas vidas!' : 'Fiquei sem tampinha!', 4000); draw(); return; } talk(i, pick(VZ() ? ['Acabaram minhas vidas. Fui!', 'Errei a conta de novo!', 'Vou pra casa, amanhã tem mais.'] : ['Fiquei sem tampinha. Fui!', 'Alguém paga meu pastel?', 'Vou pra casa, amanhã tem mais.']), 2200); sc.act(i - 1, 'triste', 2); await wait(1900); await guard(sc.gone(i - 1)); draw(); }
+async function leaveSeat(i) { G.in[i] = false; if (G.mode === 'capote') return V.capota(i); if (!i) { snd.fx('lose'); G.t.p[0].cards = []; talk(0, 'Fiquei sem tampinha!', 4000); draw(); return; } talk(i, pick(['Fiquei sem tampinha. Fui!', 'Alguém paga meu pastel?', 'Vou pra casa, amanhã tem mais.']), 2200); sc.act(i - 1, 'triste', 2); await wait(1900); await guard(sc.gone(i - 1)); draw(); }
 async function loop() {
   if (VZ()) return V.loop();
   for (;;) {
@@ -420,9 +420,9 @@ function resumo(i) {
   const t = G.t, tr = TR(G.mode), n = t.p.length, nom = k => k || G.espia ? nameOf(k) : 'Você', ids = tr ? t.p.map((_, k) => k).filter(k => k % 2 === i % 2) : [i], v = ids.includes(0) && !G.espia, so = ids.length === 1, a = t.p[i].stack, b = tr ? t.p[1 - i % 2].stack : 0;
   // destaques: quem mais fez cada coisa; empate de muita gente não conta
   const top = (rot, k, f = x => x) => { const m = Math.max(...G.est.map(e => e[k])), l = G.est.map((e, j) => e[k] === m ? j : -1).filter(j => j >= 0); return m > 0 && l.length < Math.min(3, n) ? [rot, `${l.map(nom).join(' e ')} (${f(m)})`] : null; };
-  const l = (tr ? [top('Mais pediu truco', 't'), top('Mais correu', 'c'), top('Mais levou rodada', 'z')] : G.mode === 'capote' ? [top('Mais acertou o palpite', 'x'), top('Mais perdeu vida', 'g'), top('Mais levou vaza', 'z')] : [top('Maior pote', 'x'), top('Mais ganhou mão', 'g'), top('Mais correu', 'c')]).filter(Boolean);
+  const l = (tr ? [top('Mais pediu truco', 't'), top('Mais correu', 'c'), top('Mais levou rodada', 'z')] : G.mode === 'capote' ? [top('Mais acertou o palpite', 'x'), top('Mais bebeu', 'g', x => x + (x > 1 ? ' doses' : ' dose')), top('Mais levou vaza', 'z')] : [top('Maior pote', 'x'), top('Mais ganhou mão', 'g'), top('Mais correu', 'c')]).filter(Boolean);
   const quem = ids.map(nom).join(' e '), venceu = so ? 'venceu' : 'venceram';
-  return { v, l, seat: ids.find(k => k) ?? 0, ids: ids.map(k => G.ids[k]), tit: tr && !b ? `Capote! ${quem} ${venceu}!` : `${quem} ${venceu}!`, sub: tr ? `${a} a ${b}, em ${G.hand} ${G.hand > 1 ? 'mãos' : 'mão'}.` : G.mode === 'capote' ? `Última pessoa na mesa, em ${G.hand} ${G.hand > 1 ? 'rodadas' : 'rodada'}.` : `Limpou a mesa em ${G.hand} ${G.hand > 1 ? 'mãos' : 'mão'}.` };
+  return { v, l, seat: ids.find(k => k) ?? 0, ids: ids.map(k => G.ids[k]), tit: tr && !b ? `Capote! ${quem} ${venceu}!` : `${quem} ${venceu}!`, sub: tr ? `${a} a ${b}, em ${G.hand} ${G.hand > 1 ? 'mãos' : 'mão'}.` : G.mode === 'capote' ? `Última pessoa sentada, em ${G.hand} ${G.hand > 1 ? 'rodadas' : 'rodada'}.` : `Limpou a mesa em ${G.hand} ${G.hand > 1 ? 'mãos' : 'mão'}.` };
 }
 const linhas = l => { const e = document.createElement('div'); e.className = 'linhas'; e.append(...l.map(([a, b]) => { const d = line('', ''); d.append(line('', a), line('v', b)); return d; })); return e; };
 async function festa(r, ms) {
@@ -485,6 +485,7 @@ async function play(e) {
   else if (e[0] === 'y') { $('flagra').hidden = true; const by = e[3] < 0 ? -1 : loc(e[3]), n = e[4] | 0; if (i) G.m[i]--; if (by >= 0) fine(i, by, n); const p = !i && e[6] ? await guard(open(theLog()?.hd.pub, e[6])) : null; await showTrick(i, e[2], by, n, e[2] === 'pick' ? loc(e[5] | 0) : e[5] | 0, p); if (!i) { G.asked = -1; G.deadline = Date.now() + G.turn * 1000; } }
   else if (e[0] === 'e') { shut(); e[1].forEach(([j, c]) => { t.p[loc(j)].cards = c.map(x => x % 52); }); G.tells = e[2].map(([j, b]) => ({ i: loc(j), bluff: !!b })); if (t.phase === 'end') await end(); }
   else if (e[0] === 'w') { O.over = G.key; if (Array.isArray(e[2])) G.est = G.est.map((o, k) => { const l = e[2][back(k)]; return Array.isArray(l) ? { g: l[0] | 0, t: l[1] | 0, c: l[2] | 0, z: l[3] | 0, x: l[4] | 0 } : o; }); // os números de quem comanda valem para todos
+    if (G.mode === 'capote') for (let k = 0; k < G.t.p.length; k++) if (G.in[k] && !G.t.p[k].stack) await leaveSeat(k);
     await champion(i); toWait(); }
 }
 function askMe() { if (VZ()) return V.askMe(); G.asked = G.n; const n = G.n; openInput(a => { O.room.presence({ act: { k: G.key, n, t: a.type, to: a.to || 0 } }).catch(() => {}); $('acoes').replaceChildren(line('', 'Jogada enviada')); }); }
@@ -598,7 +599,7 @@ const help = () => VZ() ? V.ajuda(G.mode) : dialog(`<h2>Como se joga</h2><p>Cada
 const V = rodadas({ $, btn, line, talk, say, draw, wait, guard, pick, D, send, seal, open, publish, whoList, nameOf, tique, fresh, onTurn, shut, ui, keep, leaveSeat, ask, resumo, festa, revanche, zum, menu, newGame, dialog, cardEl, pres, gone, loc, back, speak, rec, save, snd, BY, pub: () => pub, sc: () => sc, tags: () => tags, pot: () => potTag, room: () => O.room, G: () => G, ONLINE });
 
 // ---------- menu ----------
-function home() { document.body.dataset.modo = ''; $('tento').hidden = true; $('labels').replaceChildren(); $('flagra').hidden = $('festa').hidden = true; $('grito').classList.remove('vai'); sc.solta(); say(''); if (dlg.open) dlg.close(); $('topo').hidden = $('mesa').hidden = true; $('menu').hidden = false; sc.clear(); preview(); }
+function home() { document.body.dataset.modo = ''; $('tento').hidden = true; $('labels').replaceChildren(); $('flagra').hidden = $('festa').hidden = true; $('grito').classList.remove('vai'); sc.solta(); sc.doses(null); sc.S.pinga = false; say(''); if (dlg.open) dlg.close(); $('topo').hidden = $('mesa').hidden = true; $('menu').hidden = false; sc.clear(); preview(); }
 function menu() {
   run++; G = null; skip = false; quit(); home(); $('escolha').hidden = false; $('online').hidden = true;
   $('bCont').hidden = !load('game'); lobby(); $('placar').textContent = rec.v + rec.d ? `Mesas vencidas: ${rec.v} de ${rec.v + rec.d}` : ''; ui();

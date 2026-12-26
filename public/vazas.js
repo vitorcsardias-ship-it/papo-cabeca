@@ -8,11 +8,11 @@ export const MODES = {
   poker: { n: 'Poker', d: 'Texas Hold\'em valendo tampinha. Quem limpar a mesa ganha.' },
   mineiro: { n: 'Truco Mineiro', truco: true, esc: [2, 4, 8, 10, 12], d: 'Manilhas fixas, e a mão começa valendo 2.' },
   paulista: { n: 'Truco Paulista', truco: true, esc: [1, 3, 6, 9, 12], d: 'A vira escolhe a manilha, e a mão começa valendo 1.' },
-  capote: { n: 'Capote', d: 'Diga quantas vazas você faz e acerte. Errou, perde vida.' },
+  capote: { n: 'Capote', d: 'Palpite com tampinhas. Errou, bebe uma dose. Bebeu todas, capotou!' },
 };
 export const FIM = 12;
-// regras que a turma escolhe: p = pontos do truco, c = vale carta virada, v = vidas do capote (0 = conforme a mesa)
-export const PONTOS = [6, 12, 24], VIDAS = [3, 5, 7];
+// regras que a turma escolhe: p = pontos do truco, c = vale carta virada, v = doses do capote (0 = o normal, 4)
+export const PONTOS = [6, 12, 24], VIDAS = [3, 4, 5, 6];
 export const regra = r => ({ p: PONTOS.includes(r?.p) ? r.p : FIM, c: r?.c !== false, v: VIDAS.includes(r?.v) ? r.v : 0 });
 export const manilha = vira => ORD[(ORD.indexOf(vira >> 2) + 1) % 10];
 // força da carta; vira = null no mineiro. De 20 para cima é manilha
@@ -68,11 +68,11 @@ export class Truco extends Base {
   finish() { const pts = this.win < 0 ? 0 : this.val; this.p.forEach((p, i) => { if (this.side(i) === this.win) p.stack = Math.min(this.fim, p.stack + pts); }); this.phase = 'idle'; return { win: this.win, pts }; }
 }
 
-export const vidas = n => n > 3 ? 3 : 5; // mesa cheia já demora mais
+export const DOSES = 4; // stack no capote = copinhos cheios que ainda faltam beber
 // 1, 2, 3, 4, 5, 4, 3, 2 cartas e volta
 export const cartasNaMao = h => { const m = (h - 1) % 8; return m < 5 ? m + 1 : 9 - m; };
 export class Capote extends Base {
-  constructor(ids, R = Math.random, reg) { super(ids, regra(reg).v || vidas(ids.length), R); }
+  constructor(ids, R = Math.random, reg) { super(ids, regra(reg).v || DOSES, R); this.max = this.p[0].stack; }
   start(d0, given, k = 1) {
     for (const p of this.p) { p.fold = p.stack <= 0; p.bid = null; p.made = 0; } const ok = p => !p.fold;
     this.dealer = d0 ?? this.after(this.dealer, ok); this.give(k, true, given); this.turn = this.lead = this.after(this.dealer, ok); this.phase = 'bid';
