@@ -59,7 +59,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:34px;height:34px;m
 #placa{align-self:center;margin-top:max(12px,2.4vh);background:var(--y);color:var(--b);text-align:center;padding:12px 30px 10px;border-radius:8px;box-shadow:inset 0 0 0 4px var(--y),inset 0 0 0 8px var(--r),0 6px 0 #7a4a08;rotate:-1.5deg}
 #placa h1{font-size:clamp(38px,8vw,60px);color:var(--r);text-shadow:2px 2px 0 var(--b)}#placa p{font-weight:700}
 /* fundo quase opaco de propósito: opaco + rolagem faz o Chromium descartar a cena 3D atrás */
-#painel{background:rgba(11,53,45,.996);border-top:5px solid var(--y);padding:14px max(16px,calc(50vw - 430px)) 16px;max-height:64vh;overflow:auto;scroll-padding-bottom:150px}
+#painel{background:rgba(11,53,45,.996);border-top:5px solid var(--y);padding:14px max(16px,calc(50vw - 430px)) 16px;max-height:64vh;overflow:auto}
 #painel h2{font-size:24px}
 #gente{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:8px 0 4px}
 #gente button{padding:4px 2px 6px;background:var(--g2);display:grid;justify-items:center;font-size:15px;border-radius:12px}
@@ -117,25 +117,3 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
 .reage{font-size:46px;line-height:1;animation:reage 2.6s both}#mesa>.reage{position:absolute;left:22px;top:-58px}
 @keyframes reage{0%{transform:scale(.2)}12%{transform:scale(1.25)}22%,80%{transform:scale(1);opacity:1}100%{transform:translateY(-14px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.reage{animation:none}}
-
-/* visual pixel: a mesma letra em dois tamanhos, porque ela é naturalmente miúda */
-@font-face{font-family:PapoPixel;src:url(lib/jersey10.woff2) format("woff2");font-weight:400 900;font-display:swap}
-@font-face{font-family:PapoTexto;src:url(lib/jersey10.woff2) format("woff2");font-weight:400 900;font-display:swap;size-adjust:128%}
-.pixel{--px:PapoTexto,monospace;--big:PapoPixel,monospace;font-family:var(--px);font-synthesis:none;line-height:1.2}
-.pixel #cena,.pixel img,.pixel .reage canvas{image-rendering:pixelated}
-.pixel button,.pixel input{font-family:var(--px)}.pixel button,.pixel input,.pixel #gente button{border-radius:0}
-.pixel h1,.pixel h2,.pixel #flagra{font-family:var(--big);letter-spacing:.02em;line-height:.9}
-.pixel #placa{border-radius:0;rotate:none;box-shadow:inset 0 0 0 4px var(--r),0 0 0 4px var(--ink),0 8px 0 4px #7a4a08}
-.pixel #placa h1{font-size:clamp(56px,12vw,88px);text-shadow:4px 4px 0 var(--b)}.pixel h2{font-size:32px!important}
-.pixel button:not(#reacoes button,.card,.tag *){box-shadow:inset -3px -3px 0 rgba(0,0,0,.32),inset 3px 3px 0 rgba(255,255,255,.2),0 0 0 2px #061d18}
-.pixel button:active{translate:0 2px}
-.pixel .plate,.pixel .fala,.pixel .tique,.pixel .bet,.pixel #aviso,.pixel .quem,.pixel #toast,.pixel dialog,.pixel #euFala,.pixel .card,.pixel .mini .card,.pixel #reacoes,.pixel #eu img,.pixel .nota img,.pixel #mesa #bReage{border-radius:0}
-.pixel .plate,.pixel .fala,.pixel #euFala,.pixel #aviso{box-shadow:0 0 0 3px #061d18}.pixel .plate span,.pixel .bet,.pixel #euFichas,.pixel .num,.pixel output{font-family:var(--big);font-weight:400;font-size:23px;line-height:.95}
-.pixel .card{font-weight:400;box-shadow:0 0 0 3px #10131c,5px 5px 0 rgba(0,0,0,.45)}.pixel .card b{font-family:var(--big);font-weight:400;font-size:54px;line-height:.75}.pixel .card i{top:50px}.pixel .mini .card i{top:auto}
-.pixel .mini .card{box-shadow:0 0 0 2px #10131c}.pixel .mini .card b{font-size:26px}.pixel .mini .card.bk{box-shadow:0 0 0 2px #10131c,inset 0 0 0 3px #fffdf4}
-.pixel #cartas .card:nth-child(1),.pixel #cartas .card:nth-child(2){transform:none}.pixel #cartas .card:nth-child(2){margin-left:6px}.pixel #cartas{min-width:172px}
-.pixel .reage canvas{width:54px;height:54px;display:block}.pixel #info{text-shadow:2px 2px 0 #000,-1px 0 0 #000}
-.pixel input[type=range]::-webkit-slider-thumb{border-radius:0;border-style:solid}.pixel input[type=range]::-moz-range-thumb{border-radius:0;border-style:solid}
-@media(max-height:560px) and (min-width:621px){.pixel .card b{font-size:38px}.pixel .card i{top:36px}.pixel .mini .card i{top:auto}.pixel #cartas{min-width:124px}.pixel #placa h1{font-size:44px}}
-#abertas{position:fixed;inset:0;pointer-events:none;overflow:hidden}#abertas>div{position:absolute;left:0;top:0}#abertas>.apaga{filter:brightness(.6)}
-.pixel #abertas .card{width:100%;height:100%;box-shadow:0 0 0 2px #10131c,3px 3px 0 rgba(0,0,0,.4)}.pixel #abertas .card b{font-size:.85em;left:.1em;top:.1em}.pixel #abertas .card em{display:none}.pixel #abertas .card i{font-size:.72em;left:auto;right:.08em;top:auto;bottom:.02em}
