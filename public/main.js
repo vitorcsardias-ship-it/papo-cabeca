@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id), pick = a => a[Math.random() * a.len
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('papo.' + k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { v == null ? localStorage.removeItem('papo.' + k) : localStorage.setItem('papo.' + k, JSON.stringify(v)); } catch { /* sem armazenamento */ } };
 const START = 500, SBS = [5, 10, 15, 25, 40, 60, 100, 150, 250, 400], EVERY = 6;
-const opt = Object.assign({ me: 'vitor', n: 4, mut: true, bots: true, turn: 20, nome: '', fx: true, music: true, fast: false }, load('opt', {}));
+const opt = Object.assign({ me: 'vitor', n: 4, mut: true, bots: true, turn: 20, nome: '', fx: true, music: true, fast: false, pix: !!self.PAPO?.pix }, load('opt', {}));
 const rec = Object.assign({ v: 0, d: 0 }, load('rec', {}));
 let sc, img = {}, G = null, run = 0, skip = false;
 const cardEl = (c, tag = 'div') => c == null ? `<${tag} class="card bk"></${tag}>` : `<${tag} class="card ${(c & 3) % 3 ? 'v' : ''}" aria-label="${VAL[c >> 2]} ${SUIT[c & 3]}"><b>${VAL[c >> 2]}</b><i>${SUIT[c & 3]}</i><em>${SUIT[c & 3]}</em></${tag}>`;
@@ -27,11 +27,18 @@ function buildTags() {
   });
   tags.me = { bet: mk('b') }; potTag = mk('p');
 }
+// visual pixel: cartas da mesa nítidas por cima da cena
+const crisp = document.createElement('div'); crisp.id = 'abertas'; crisp.setAttribute('aria-hidden', 'true'); $('labels').before(crisp);
+function openCards() {
+  const l = G && opt.pix ? sc.table() : []; while (crisp.children.length > l.length) crisp.lastChild.remove();
+  l.forEach((k, i) => { let e = crisp.children[i]; if (!e || e.dataset.c !== String(k.c)) { const n = document.createElement('div'); n.innerHTML = cardEl(k.c); n.dataset.c = k.c; e ? e.replaceWith(n) : crisp.append(n); e = n; } const w = Math.min(64, Math.max(30, k.w - 5)); e.hidden = !k.up; e.className = k.on ? '' : 'apaga'; e.style.cssText = `width:${w}px;height:${Math.round(w * 1.36)}px;font-size:${w}px;transform:translate(${Math.round(k.at[0] - w / 2)}px,${Math.round(k.at[1] - w * .68)}px)`; });
+}
 function frame() {
+  openCards();
   if (!G) return;
   const put = (e, [x, y]) => { const w = e.firstChild.offsetWidth / 2 + 4; x = Math.max(w, Math.min(innerWidth - w, x)); e.style.transform = `translate(${x}px,${y}px)`; };
   tags.forEach((t, i) => { put(t.plate, sc.screen(i)); put(t.top, sc.screen(i, 'top')); if (t.bet.firstChild.firstChild) put(t.bet, sc.screen(i, 'bet')); });
-  put(tags.me.bet, sc.screen(-1, 'bet')); put(potTag, sc.screen(0, 'pot'));
+  put(tags.me.bet, sc.screen(-1, 'bet')); const pot = sc.screen(0, 'pot'), c0 = opt.pix && sc.table()[0]; if (c0) pot[1] = Math.min(pot[1], c0.at[1] - Math.min(64, Math.max(30, c0.w - 5)) * .68 - potTag.offsetHeight - 4); put(potTag, pot);
 }
 const line = (cls, s) => { const e = document.createElement('div'); e.className = cls; e.textContent = s; return e; };
 function draw() {
@@ -320,9 +327,10 @@ function demote(c) {
 }
 // ---------- reações ----------
 const REACT = ['😂', '👏', '😱', '😭', '🤥', '🔥'];
+const dots = e => { const c = document.createElement('canvas'); c.width = c.height = 18; const g = c.getContext('2d'); g.font = '15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 9, 10); return c; };
 function pop(i, e) {
   if (!G || !REACT.includes(e)) return; const at = i ? tags[i - 1]?.top.firstChild : $('mesa'); if (!at) return; at.querySelector(':scope>.reage')?.remove();
-  const b = line('reage', e); at.append(b); snd.fx('knock'); if (i && G.in[i]) { sc.talk(i - 1, .5); if (e === '👏') sc.act(i - 1, 'festa', 1.2); if (e === '😭') sc.act(i - 1, 'triste', 1.4); } setTimeout(() => b.remove(), 2600);
+  const b = line('reage', opt.pix ? '' : e); if (opt.pix) b.append(dots(e)); at.append(b); snd.fx('knock'); if (i && G.in[i]) { sc.talk(i - 1, .5); if (e === '👏') sc.act(i - 1, 'festa', 1.2); if (e === '😭') sc.act(i - 1, 'triste', 1.4); } setTimeout(() => b.remove(), 2600);
 }
 function hearts() { // cada pessoa publica a própria reação; todo mundo lê direto
   for (const p of O.room.peers()) { const x = p.presence.rea; if (p.sameTab) continue; const old = O.rq?.get(p.peer); (O.rq ??= new Map()).set(p.peer, x?.q || 0); if (!x || old === undefined || old === x.q || !G) continue; const i = G.who.findIndex(w => w?.peer === p.peer); if (i > 0) pop(i, x.e); }
@@ -543,9 +551,15 @@ function menu() {
   $('bCont').hidden = !load('game'); lobby(); $('placar').textContent = rec.v + rec.d ? `Mesas vencidas: ${rec.v} de ${rec.v + rec.d}` : ''; ui();
 }
 function preview() { sc.seat(PEOPLE.filter(p => p.id !== opt.me)); }
+// visual normal ou pixel: só muda o desenho, então cada pessoa da mesa pode usar o seu
+async function look() {
+  document.body.classList.toggle('pixel', !!opt.pix);
+  if (opt.pix) await Promise.race([Promise.all([document.fonts.load('40px PapoPixel'), document.fonts.load('16px PapoTexto')]), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
+  sc.pixel(!!opt.pix); img = sc.portraits(PEOPLE);
+}
 function setup() {
   $('gente').innerHTML = PEOPLE.map(p => `<button role="radio" id="p-${p.id}"><img src="${img[p.id]}" alt="">${p.n}</button>`).join('');
-  const sync = () => { PEOPLE.forEach(p => $('p-' + p.id).setAttribute('aria-checked', p.id === opt.me)); $('bio').textContent = BY[opt.me].bio; $('nome').placeholder = BY[opt.me].n; tellMe(); $('qtd').replaceChildren(...[1, 2, 3, 4, 5, 6].map(n => { const b = btn(n, () => { opt.n = n; sync(); }); b.setAttribute('aria-pressed', n === opt.n); return b; })); $('modo').replaceChildren(...[[true, 'Com mutreta'], [false, 'Limpo']].map(([v, s]) => { const b = btn(s, () => { opt.mut = v; sync(); }); b.setAttribute('aria-pressed', v === opt.mut); return b; })); save('opt', opt); };
+  const sync = () => { PEOPLE.forEach(p => $('p-' + p.id).setAttribute('aria-checked', p.id === opt.me)); $('bio').textContent = BY[opt.me].bio; $('nome').placeholder = BY[opt.me].n; tellMe(); $('qtd').replaceChildren(...[1, 2, 3, 4, 5, 6].map(n => { const b = btn(n, () => { opt.n = n; sync(); }); b.setAttribute('aria-pressed', n === opt.n); return b; })); $('modo').replaceChildren(...[[true, 'Com mutreta'], [false, 'Limpo']].map(([v, s]) => { const b = btn(s, () => { opt.mut = v; sync(); }); b.setAttribute('aria-pressed', v === opt.mut); return b; })); $('visual').replaceChildren(...[[false, 'Normal'], [true, 'Pixel']].map(([v, s]) => { const b = btn(s, () => { if (opt.pix !== v) { opt.pix = v; save('opt', opt); look().then(() => { setup(); menu(); }); } }); b.setAttribute('aria-pressed', v === opt.pix); return b; })); save('opt', opt); };
   PEOPLE.forEach(p => $('p-' + p.id).onclick = () => { opt.me = p.id; sync(); preview(); }); sync();
   $('nome').value = opt.nome; $('nome').oninput = () => { opt.nome = $('nome').value; save('opt', opt); clearTimeout(setup.t); setup.t = setTimeout(tellMe, 500); }; $('bAmigos').onclick = () => { snd.wake(); snd.set(opt); hush(); enter(Math.random().toString(36).slice(2, 8).padEnd(6, '0')); }; $('bJogar').onclick = () => { want = null; snd.wake(); snd.set(opt); newGame(); }; $('bCont').onclick = () => { want = null; snd.wake(); snd.set(opt); const s = load('game'); if (s) sit(s); else menu(); };
 }
@@ -557,6 +571,6 @@ addEventListener('keydown', e => {
 });
 (async () => {
   const f = document.fonts; await Promise.race([Promise.all([f.load('40px Shrikhand', 'Papo Cabeça'), f.load('800 40px "Baloo 2"', 'AKQç')]), new Promise(r => setTimeout(r, 3000))]).catch(() => {});
-  try { const { createScene } = await import('./scene.js'); sc = createScene($('cena')); img = sc.portraits(PEOPLE); } catch (e) { console.error(e); $('carrega').textContent = 'Este aparelho não conseguiu abrir o 3D. Tente em outro navegador.'; return; }
+  try { const { createScene } = await import('./scene.js'); sc = createScene($('cena')); await look(); } catch (e) { console.error(e); $('carrega').textContent = 'Este aparelho não conseguiu abrir o 3D. Tente em outro navegador.'; return; }
   sc.S.onframe = frame; $('carrega').hidden = true; $('escolha').hidden = false; setup(); menu(); plug();
 })();

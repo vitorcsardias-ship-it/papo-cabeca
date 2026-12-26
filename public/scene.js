@@ -15,7 +15,9 @@ function tex(w, h, draw, rep) {
 const HAND = 'Shrikhand, Georgia, serif', BODY = '"Baloo 2", system-ui, sans-serif';
 
 // ---------- cartas ----------
-const faces = {};
+const faces = {}, facesPx = {}; let PX = false; const PFONT = 'PapoPixel, monospace';
+// carta do visual pixel: letra enorme, para dar para ler com poucos pontinhos
+const facePx = c => facesPx[c] ??= mat('#fff', { roughness: .6, map: tex(200, 284, (g, w, h) => { g.fillStyle = '#fffdf4'; g.fillRect(0, 0, w, h); const s = c & 3; g.fillStyle = s === 1 || s === 2 ? '#e0241a' : '#10131c'; g.textAlign = 'center'; const r = VAL[c >> 2]; g.font = `${r === '10' ? 190 : 220}px ${PFONT}`; g.fillText(r, w / 2, 140); g.font = '150px Georgia, serif'; g.fillText(SUIT[s], w / 2, 268); }) });
 const face = c => faces[c] ??= mat('#fff', { roughness: .5, map: tex(200, 284, (g, w, h) => {
   g.fillStyle = '#fffdf4'; g.fillRect(0, 0, w, h); const s = c & 3; g.fillStyle = s === 1 || s === 2 ? '#d3261c' : '#17202b'; g.textAlign = 'center';
   const r = VAL[c >> 2]; g.font = `800 ${r === '10' ? 104 : 124}px ${BODY}`; g.fillText(r, r === '10' ? 66 : 54, 108); g.font = '64px Georgia, serif'; g.fillText(SUIT[s], 52, 172);
@@ -25,7 +27,7 @@ let back;
 const edge = mat('#efe8d2'), cardGeo = new T.BoxGeometry(.62, .014, .88);
 function card(c) {
   back ??= mat('#fff', { map: tex(200, 284, (g, w, h) => { g.fillStyle = '#fff4d6'; g.fillRect(0, 0, w, h); g.fillStyle = '#c62d22'; g.fillRect(12, 12, w - 24, h - 24); g.fillStyle = '#ffc928'; for (let y = 0; y < 9; y++) for (let x = 0; x < 6; x++) { g.beginPath(); g.arc(28 + x * 29, 30 + y * 28, y + x & 1 ? 4 : 9, 0, 7); g.fill(); } }) });
-  const m = new T.Mesh(cardGeo, [edge, edge, c == null ? back : face(c), back, edge, edge]); m.castShadow = m.receiveShadow = true; return m;
+  const m = new T.Mesh(cardGeo, [edge, edge, c == null ? back : (PX ? facePx : face)(c), back, edge, edge]); m.castShadow = m.receiveShadow = true; m.userData.c = c; return m;
 }
 
 // ---------- animação ----------
@@ -233,9 +235,33 @@ function bar(sc) {
   return { tv, dog: d };
 }
 
+// retrato em pixel: poucos tons e contorno escuro
+function chunky(c, n) {
+  const o = document.createElement('canvas'); o.width = o.height = n; const g = o.getContext('2d'); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, n, n), a = d.data, on = Array.from({ length: n * n }, (_, i) => a[i * 4 + 3] > 110);
+  for (let i = 0; i < n * n; i++) { const x = i % n, near = (x && on[i - 1]) || (x < n - 1 && on[i + 1]) || on[i - n] || on[i + n]; if (on[i]) for (let k = 0; k < 3; k++) a[i * 4 + k] = Math.round(a[i * 4 + k] / 36) * 36; else a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = 18; a[i * 4 + 3] = on[i] || near ? 255 : 0; }
+  g.putImageData(d, 0, 0); return o.toDataURL();
+}
 export function createScene(canvas) {
   const R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
+  // visual pixel: desenha a cena pequena, junta as cores em poucos tons e contorna as silhuetas
+  let px = null;
+  function pixelPass() {
+    const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); rt.depthTexture = new T.DepthTexture(4, 4);
+    const m = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: rt.texture }, d: { value: rt.depthTexture }, s: { value: new T.Vector2() } },
+      vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: `uniform sampler2D t, d; uniform vec2 s; varying vec2 v;
+        float z(vec2 o){ float k = texture2D(d, v + o / s).r; return .1 * 60. / (60. - k * 59.9); }
+        float bayer(vec2 p){ vec2 a = mod(floor(p), 2.), b = mod(floor(p / 2.), 2.); return (mod(2. * a.x + 3. * a.y, 4.) * 4. + mod(2. * b.x + 3. * b.y, 4.)) / 16. - .47; }
+        void main(){
+          vec3 c = pow(clamp(texture2D(t, v).rgb, 0., 1.), vec3(1. / 2.2)); float g = dot(c, vec3(.3, .59, .11)); c = clamp(mix(vec3(g), c, 1.18), 0., 1.);
+          c = floor(c * 7. + .5 + bayer(gl_FragCoord.xy) * .38) / 7.;
+          float k = z(vec2(0.)), e = max(max(z(vec2(1., 0.)), z(vec2(-1., 0.))), max(z(vec2(0., 1.)), z(vec2(0., -1.)))) - k;
+          if (e > .42 && k < 22.) c = c * .3 + vec3(.04, .02, .05);
+          gl_FragColor = vec4(c, 1.);
+        }` });
+    const q = new T.Mesh(new T.PlaneGeometry(2, 2), m); q.frustumCulled = false; const qs = new T.Scene(); qs.add(q); return { rt, m, qs, cam: new T.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
+  }
   const sc = new T.Scene(); sc.background = new T.Color('#0c3f35');
   const cam = new T.PerspectiveCamera(40, 1, .1, 60);
   sc.add(new T.HemisphereLight('#fff1d0', '#7a3b2a', 1.5));
@@ -258,7 +284,9 @@ export function createScene(canvas) {
   const angle = i => i < 0 || !S.seats[i] ? Math.PI : S.seats[i].a;
   function layout() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
-    R.setSize(w, h, false); const vis = Math.max(.3, (h - S.ui - S.pad) / h), asp = w / (h * vis);
+    const big = S.pixel ? Math.max(2, Math.round(Math.min(w, h) / 250)) : 0; R.setPixelRatio(big ? 1 / big : Math.min(devicePixelRatio, 2)); R.setSize(w, h, false);
+    if (big) { px ??= pixelPass(); px.rt.setSize(canvas.width, canvas.height); px.m.uniforms.s.value.set(canvas.width, canvas.height); }
+    const vis = Math.max(.3, (h - S.ui - S.pad) / h), asp = w / (h * vis);
     S.portrait = asp < 1.15; S.rx = S.portrait ? 2.05 : 3; S.rz = S.portrait ? 2.65 : 2.15;
     table.scale.set(S.rx, 1, S.rz);
     const n = S.seats.length, sp = [0, 0, .62, .95, 1.25, 1.55, 1.75][n] || 0;
@@ -296,6 +324,7 @@ export function createScene(canvas) {
 
   const api = {
     S, layout, tween, person,
+    pixel(on) { S.pixel = PX = on; layout(); },
     seat(list) { S.seats.forEach(s => G.remove(s.g)); S.seats = list.map(p => { const g = person(p); G.add(g); return { g, a: 0 }; }); layout(); },
     clear() { play.clear(); S.board = []; S.hole = {}; S.bets = {}; S.pot = null; },
     dealer(i) { S.dealer = i; lemon.visible = true; return move(lemon, lem(i), 350, .4); },
@@ -312,11 +341,13 @@ export function createScene(canvas) {
     set(i, o) { if (S.seats[i]) Object.assign(S.seats[i].g.userData, o); },
     gone(i, now) { const g = S.seats[i].g; if (now) { g.visible = false; return; } return tween(700, k => { g.position.y = -2.6 * k * k; }).then(() => { g.visible = false; }); },
     lookAt(i) { S.seats.forEach((s, j) => { const u = s.g.userData, p = i < 0 ? new T.Vector3(0, 0, 5) : S.seats[i]?.g.position; if (!p || j === i) { u.lookTo = 0; return; } let a = Math.atan2(p.x - s.g.position.x, p.z - s.g.position.z) - s.g.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); u.lookTo = Math.max(-.75, Math.min(.75, a)) * .7; }); },
+    // cartas da mesa já viradas, com posição e largura na tela (o visual pixel desenha por cima, para o naipe ficar legível)
+    table() { const at = p => { v.copy(p).project(cam); return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight]; }; const w = at(bpos(1))[0] - at(bpos(0))[0]; return S.board.map((m, i) => ({ c: m.userData.c, up: Math.abs(m.rotation.z) < .05 && m.position.distanceTo(bpos(i)) < .2, on: m.material[2].color.getHex() === 0xffffff, at: at(bpos(i)), w })); },
     screen(i, what) { if (what === 'bet') v.copy(betp(i)).setY(.35); else if (what === 'pot') v.copy(potp()).setY(.1); else { const g = S.seats[i].g; v.copy(g.position).setY(what === 'top' ? 2 * g.scale.x : .12); } v.project(cam); return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight]; },
     portraits(list) {
-      const c = document.createElement('canvas'), r = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(224, 224, false);
+      const c = document.createElement('canvas'), r = new T.WebGLRenderer({ canvas: c, antialias: !PX, alpha: true, preserveDrawingBuffer: true }), n = PX ? 48 : 224; r.setPixelRatio(1); r.setSize(n, n, false);
       const s = new T.Scene(), k = new T.PerspectiveCamera(24, 1, .1, 30); s.add(new T.HemisphereLight('#fff', '#a65', 2.2)); const l = new T.DirectionalLight('#ffe9c4', 2.4); l.position.set(-2, 4, 5); s.add(l); k.position.set(.5, 1.4, 5.7); k.lookAt(0, 1.18, 0);
-      const out = {}; for (const p of list) { const g = person(p); g.rotation.y = -.12; pose(g, 0); s.add(g); r.render(s, k); out[p.id] = c.toDataURL(); s.remove(g); } r.dispose(); r.forceContextLoss(); return out;
+      const out = {}; for (const p of list) { const g = person(p); g.rotation.y = -.12; pose(g, 0); s.add(g); r.render(s, k); out[p.id] = PX ? chunky(c, n) : c.toDataURL(); s.remove(g); } r.dispose(); r.forceContextLoss(); return out;
     },
   };
   let last = performance.now(), mx = 0, my = 0; const cur = new T.Vector3();
@@ -327,7 +358,10 @@ export function createScene(canvas) {
     for (const s of S.seats) { const u = s.g.userData; u.look += ((u.lookTo || 0) - u.look) * Math.min(1, dt * 4); if (s.g.visible) pose(s.g, dt); }
     if (!calm) env.dog.children[0].scale.y = .62 + Math.sin(now / 900) * .025;
     if (S.cam) { cur.copy(S.cam); if (!calm) { cur.x += mx * .7; cur.y -= my * .35; } if (cam.position.lengthSq() < .01) cam.position.copy(cur); cam.position.lerp(cur, Math.min(1, dt * 5)); cam.lookAt(S.look); }
-    S.onframe?.(); R.render(sc, cam);
+    S.onframe?.();
+    const p = S.pixel && px; R.setRenderTarget(p ? px.rt : null);
+    R.render(sc, cam);
+    if (p) { R.setRenderTarget(null); R.render(px.qs, px.cam); }
   });
   new ResizeObserver(layout).observe(canvas);
   return api;
