@@ -73,11 +73,17 @@ function roundHead(head, p) {
   }
   e.computeVertexNormals(); e.setAttribute('color', new T.BufferAttribute(col, 3)); add(head, e, mat('#ffffff', { vertexColors: true }), 0, .5, 0);
 }
+// tronco gordinho: ombro arredondado e barriga caindo para a frente
+function barrel(g, L, c) {
+  const e = blob(.46 * L, .74, .37 * L, 2.4, 48), v = e.attributes.position;
+  for (let i = 0; i < v.count; i++) { const y = v.getY(i), z = v.getZ(i), b = step(.45, -.25, y); v.setX(i, v.getX(i) * (1 + .13 * b)); v.setZ(i, z * (1 + (z > 0 ? .3 : .08) * b)); }
+  e.computeVertexNormals(); return add(g, e, c, 0, -.26, 0);
+}
 const HAIR = {
   // rosto redondo; cabelo, degradê e barba são pintados na própria cabeça (ver roundHead)
   joao(g, head) {
     for (const q of [-1, 1]) add(head, new T.TubeGeometry(new T.CatmullRomCurve3([[.015, .312, .52], [.08, .322, .522], [.15, .302, .518], [.2, .268, .507]].map(([x, y, z]) => new T.Vector3(q * x, y, z))), 24, .016, 8), '#4a3024');
-    ring(g, .3, .035, '#e4e0d6', 0, .43, .05, 1.4);
+    ring(g, .33, .035, '#e4e0d6', 0, .43, .02, 1.5);
   },
   // liso puxado para trás, rabo de cavalo no ombro e colar de concha
   fernanda(g, head, h) {
@@ -128,9 +134,9 @@ const HAIR = {
 };
 export function person(p) {
   const g = new T.Group(), head = new T.Group(), arms = [], k = p.skin, h = p.hair, L = p.largo || 1; 
-  const torso = p.largo ? add(g, blob(.5 * L, .69, .43 * L, 2.5), p.shirt, 0, -.22, .04) : box(g, 1.02, 1.25, .62, p.um ? k : p.shirt, 0, -.18, 0, .26);
+  const torso = p.largo ? barrel(g, L, p.shirt) : box(g, 1.02, 1.25, .62, p.um ? k : p.shirt, 0, -.18, 0, .26);
   if (p.um) slab(g, [[-.5 * p.um, -.8], [.5 * p.um, -.8], [.51 * p.um, .02], [-.12 * p.um, .4], [-.3 * p.um, .46], [-.5 * p.um, .46, -.52 * p.um, .22]], .62, p.shirt);
-  cyl(g, .17 * L * 1.1, .2 * L * 1.1, .3, k, 0, .48, 0);
+  cyl(g, p.largo ? .3 : .17, p.largo ? .35 : .2, .3, k, 0, .48, 0);
   if (p.polo) { for (const q of [-1, 1]) { const c = box(g, .3, .13, .07, p.polo, q * .17, .4, .3, .03); c.rotation.set(-.35, q * .3, q * .5); } box(g, .13, .5, .03, p.polo, 0, .08, .315, .01); for (const y of [.2, .04, -.12]) ball(g, .022, '#dfe3ea', 0, y, .335, 1, 1, .5); }
   head.position.set(0, .62, .04); g.add(head);
   if (p.style === 'joao') roundHead(head, p); else box(head, 1.16, 1.12, 1.02, k, 0, .5, 0, .42);
@@ -147,14 +153,14 @@ export function person(p) {
   else { mouth = new T.Group(); mouth.position.set(0, .19, .49); head.add(mouth); box(mouth, .27, .055, .06, '#8c4a40', 0, 0, 0, .026); ball(mouth, .08, '#b06a5e', 0, -.025, .005, 1.2, .4, .5); }
   HAIR[p.style](g, head, h); if (p.face) head.scale.set(...p.face);
   // sentados no banquinho: coxas para a frente, canelas até o chão
-  const legs = new T.Group(); legs.position.y = -.78; legs.scale.x = L; box(g, .98 * L, .3, .62 * L, p.calca, 0, -.74, 0, .13); if (p.saia) box(g, .92, .34, .95, p.calca, 0, -.7, .4, .14);
+  const legs = new T.Group(); legs.position.y = -.78; legs.scale.x = p.largo ? 1.5 : 1; box(g, .98 * L, .3, .62 * L, p.calca, 0, -.74, 0, .13); if (p.saia) box(g, .92, .34, .95, p.calca, 0, -.7, .4, .14);
   for (const s of [-1, 1]) {
-    box(g, .4 * L, .33 * (L + 1) / 2, .98, p.calca, s * .25 * L, -.72, .42, .14); box(legs, p.curta ? .24 : .32, 1.34, p.curta ? .25 : .33, p.curta ? k : p.calca, s * .25, -.62, .76, .12);
+    box(g, .4 * L, .33 * (L + 1) / 2, .98, p.calca, s * .25 * (p.largo ? 1.5 : 1), -.72, .42, .14); box(legs, p.curta ? .24 : .32, 1.34, (p.curta ? .25 : .33) * (p.largo ? 1.4 : 1), p.curta ? k : p.calca, s * .25, -.62, .76, .12);
     box(legs, .33, .2, .54, p.pe, s * .25, -1.38, .86, .09); box(legs, .35, .06, .57, p.pe === '#f4f1e6' ? '#c9cdd0' : '#f4f1e6', s * .25, -1.485, .86, .025);
     for (const z of [-.26, .26]) cyl(legs, .035, .045, 1.4, '#6d3a1c', s * .34, -.82, z - .02, 8);
   }
   cyl(legs, .5, .46, .12, '#8a4a24', 0, -.17, 0, 24); g.add(legs);
-  for (const s of [-1, 1]) { const a = new T.Group(), nu = p.bare || p.um; a.position.set(s * (p.largo ? .47 * L : .53), .2, .08); a.scale.set(Math.min(L, 1.28), 1, Math.min(L, 1.28)); box(a, nu ? .23 : .27, .5, nu ? .24 : .28, nu ? k : p.shirt, 0, -.16, 0, .11); box(a, .2, .55, .2, k, 0, -.5, 0, .09); ball(a, .15, k, 0, -.82, 0); a.rotation.set(-1.22, 0, s * -.32); g.add(a); arms.push(a); }
+  for (const s of [-1, 1]) { const a = new T.Group(), nu = p.bare || p.um; a.position.set(s * (p.largo ? .43 * L : .53), .2, .08); { const w = p.largo ? 1.45 : 1; a.scale.set(w, 1, w); } box(a, nu ? .23 : .27, .5, nu ? .24 : .28, nu ? k : p.shirt, 0, -.16, 0, .11); box(a, .2, .55, .2, k, 0, -.5, 0, .09); ball(a, .15, k, 0, -.82, 0); a.rotation.set(-1.22, 0, s * -.32); g.add(a); arms.push(a); }
   g.userData = { p, legs, head, arms, eyes, brows, mouth, torso, t: Math.random() * 9, blink: 2, act: null, mood: 0, talk: 0, fold: 0, look: 0 };
   return g;
 }
@@ -258,7 +264,7 @@ export function createScene(canvas) {
     const n = S.seats.length, sp = [0, 0, .62, .95, 1.25, 1.55, 1.75][n] || 0;
     S.seats.forEach((s, i) => {
       s.a = n > 1 ? -sp + 2 * sp * i / (n - 1) : 0;
-      const p = at(s.a, 1); const d = Math.hypot(p.x, p.z); p.multiplyScalar((d + .52) / d);
+      const p = at(s.a, 1); const d = Math.hypot(p.x, p.z); p.multiplyScalar((d + (s.g.userData.p.largo ? .72 : .52)) / d);
       s.g.position.set(p.x, 0, p.z); s.g.userData.y = 0; s.g.rotation.order = 'YXZ'; s.g.rotation.y = Math.atan2(-p.x, -p.z + (S.portrait ? 1.2 : 1.6)); const z = S.portrait ? .84 : 1; s.g.scale.setScalar(z); s.g.userData.legs.scale.y = (2.3 / z - .78) / 1.52; // os pés chegam ao chão
     });
     props.clear();
