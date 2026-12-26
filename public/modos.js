@@ -42,7 +42,7 @@ export function rodadas(x) {
     const k = tr() ? 3 : cartasNaMao(G.hand); t.start(G.d0, null, k); G.d0 = undefined; t.dealt = t.p.map(p => p.cards.slice());
     if (G.role === 'host') {
       const pub = x.pub(), cs = await guard(Promise.all(t.p.map((p, i) => G.who[i] && p.cards.length ? x.seal(G.who[i].pub, p.cards) : 0)));
-      G.log = { k: G.gid + '.' + G.hand, hd: { g: G.mode, v: t.vira, n: k, h: G.hand, d: t.dealer, sb: 5, st, m: G.m, mut: false, cs, ids: G.ids, nm: G.nm, w: x.whoList(), pub, tt: G.turn }, ev: [] }; x.publish();
+      G.log = { k: G.gid + '.' + G.hand, hd: { g: G.mode, v: t.vira, n: k, h: G.hand, d: t.dealer, sb: 5, st, m: G.m, mut: false, cs, cn: G.cen, ids: G.ids, nm: G.nm, w: x.whoList(), pub, tt: G.turn }, ev: [] }; x.publish();
       G.extra.splice(0).forEach(([i, s]) => x.speak(i, s));
     }
     await begin(t.p[0].cards);
