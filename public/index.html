@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Papo Cabeça</title>
+<meta name="description" content="Poker de boteco em 3D, valendo tampinha. Monte um squad e jogue com os amigos.">
+<meta property="og:title" content="Papo Cabeça">
+<meta property="og:description" content="Poker de boteco valendo tampinha. Entra na mesa!">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23c62d22'/%3E%3Ccircle cx='16' cy='16' r='10' fill='%23ffc928'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Shrikhand&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cena" aria-label="Mesa de poker no boteco"></canvas>
+<div id="labels"></div>
+
+<header id="topo" hidden>
+  <button id="bMenu" class="ic" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <p id="info"></p>
+  <button id="bNotes" class="txt">Caderneta</button>
+  <button id="bHands" class="txt">Mãos</button>
+</header>
+<div id="aviso" role="status" aria-live="polite"></div>
+<button id="flagra" hidden>Peguei no pulo!</button>
+
+<section id="mesa" hidden>
+  <div id="eu">
+    <img id="euImg" alt=""><div><b id="euNome"></b><span id="euFichas"></span></div>
+    <i id="euFala" hidden></i>
+  </div>
+  <div id="cartas"></div>
+  <div id="lado">
+    <button id="bPapo">Provocar</button>
+    <button id="bMut">Mutreta</button>
+  </div>
+  <p id="mao"></p>
+  <div id="acoes"></div>
+</section>
+
+<section id="menu">
+  <div id="placa"><h1>Papo Cabeça</h1><p>Poker de boteco, valendo tampinha</p></div>
+  <div id="painel">
+    <p id="carrega">Abrindo o boteco…</p>
+    <div id="escolha" hidden>
+      <div id="salas"></div>
+      <h2 id="qH">Quem é você na mesa?</h2>
+      <div id="gente" role="radiogroup" aria-labelledby="qH"></div>
+      <p id="bio"></p>
+      <label class="nome">Seu nome na mesa <input id="nome" maxlength="14" autocomplete="nickname"></label>
+      <p id="rede" role="status"></p>
+      <div class="ops">
+        <fieldset><legend>Adversários</legend><div id="qtd" class="seg"></div></fieldset>
+        <fieldset><legend>Jogo</legend><div id="modo" class="seg"></div></fieldset>
+      </div>
+      <div class="go"><button id="bCont" class="alt" hidden>Continuar partida</button><button id="bAmigos" class="azul">Montar squad</button><button id="bJogar" class="sim">Contra o computador</button></div>
+      <p id="placar"></p>
+    </div>
+    <div id="online" hidden><h2 id="onH"></h2><p id="onP" role="status"></p><div id="onL"></div><div id="onX"></div><div class="go" id="onB"></div></div>
+  </div>
+</section>
+
+<div id="toast" role="alert" hidden></div>
+<dialog id="dlg"><div id="dlgC"></div></dialog>
+<script src="sala.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
