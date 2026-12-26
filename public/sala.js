@@ -19,6 +19,7 @@
     };
     w.onclose = () => { flag(false); setTimeout(link, Math.min(8000, 400 * 2 ** tries++) + Math.random() * 300); };
   }
+  addEventListener('pagehide', () => ws?.close()); // saiu da página: avisa a mesa na hora
   function room(name) {
     const hs = new Set(), all = new Map(); let q = 0, dirty = 0, snap = Object.freeze([]), ok, no; const ready = new Promise((a, b) => { ok = a; no = b; }); ready.catch(() => {});
     const r = {

@@ -26,5 +26,5 @@ Abra http://localhost:3000.
 
 - `public/`: o jogo. `poker.js` tem as regras, `scene.js` o 3D, `main.js` a partida e o squad, `sala.js` a conexão.
 - `server.js`: entrega os arquivos e repassa o estado de cada pessoa para a mesma sala. Não guarda dados.
-- O navegador de quem abre a mesa comanda a partida. As cartas de cada pessoa passam criptografadas pelo servidor.
+- O navegador de quem abre a mesa comanda a partida; se cair, outra pessoa da mesa assume. As cartas de cada pessoa passam criptografadas pelo servidor.
 - `npm test`: confere as regras e a conexão.

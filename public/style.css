@@ -109,3 +109,11 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
  #aviso{top:8px;font-size:15px;padding:5px 14px;max-width:40vw}.plate b,.plate span{display:inline;font-size:13px}.plate span{margin-left:5px}.plate{padding:0 7px}.bet{font-size:13px}
  #gente img{max-width:52px}#gente button{font-size:13px}#bio{display:none}#painel{padding-block:8px 10px}#painel h2{font-size:19px}.ops{margin:4px 0}legend{display:none}.go{margin-top:6px}.go button{min-height:44px;font-size:17px}
 }
+
+/* reações */
+#mesa #bReage{position:absolute;right:10px;top:-60px;width:48px;height:48px;padding:0;border-radius:50%;font-size:25px;line-height:1;background:var(--g)}
+#reacoes{position:absolute;right:66px;top:-60px;display:flex;gap:2px;background:var(--g);border-radius:99px;padding:2px 6px;z-index:3}#reacoes[hidden]{display:none}
+#reacoes button{background:none;box-shadow:none;width:42px;height:44px;padding:0;font-size:25px;line-height:1}
+.reage{font-size:46px;line-height:1;animation:reage 2.6s both}#mesa>.reage{position:absolute;left:22px;top:-58px}
+@keyframes reage{0%{transform:scale(.2)}12%{transform:scale(1.25)}22%,80%{transform:scale(1);opacity:1}100%{transform:translateY(-14px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.reage{animation:none}}
