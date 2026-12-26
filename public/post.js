@@ -26,10 +26,10 @@ export function createPost(R) {
   const mEnd = pass({ t: main.texture, a: ao[1].texture, g: up[0].texture, f: down[0].texture, d: main.depthTexture, inv: mAO.uniforms.inv.value, focus: 9, useAO: 1, r: 1 }, DEPTH + `uniform sampler2D t, a, g, f; uniform float focus, useAO, r;
     vec3 neutral(vec3 c){ float x = min(c.r, min(c.g, c.b)), o = x < .08 ? x - 6.25 * x * x : .04; c -= o; float p = max(c.r, max(c.g, c.b)); if (p < .76) return c; float d2 = .24, np = 1. - d2 * d2 / (p + d2 - .76); c *= np / p; return mix(c, vec3(np), 1. - 1. / (.15 * (p - np) + 1.)); }
     void main(){
-      float z = -pos(v).z; vec3 c = texture2D(t, v).rgb; c = mix(c, texture2D(f, v).rgb, smoothstep(focus + 3., focus + 9., z) * .75);
+      float z = -pos(v).z; vec3 c = texture2D(t, v).rgb; c = mix(c, texture2D(f, v).rgb, smoothstep(focus + 6., focus + 34., z) * .7);
       if (useAO > .5) { float o = texture2D(a, v).r; c *= mix(vec3(.22, .1, .1), vec3(1.), o); }
-      c = mix(c, texture2D(g, v).rgb, .11); c = neutral(c * 1.12);
-      vec2 q = (v - .5) * vec2(min(r, 1.2), 1.); c *= 1. - .42 * smoothstep(.32, .85, length(q)); c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, 1.08);
+      c = mix(c, texture2D(g, v).rgb, .16); c += vec3(1., .5, .16) * .1 * exp(-length((v - vec2(-.02, .8)) * vec2(1.5, 1.3)) * 2.3); c = neutral(c * 1.24); c = mix(c, c * vec3(1.02, 1., .95), .7); c = max(c, 0.) ; c = mix(c, c * c * (3. - 2. * c), .16);
+      vec2 q = (v - .5) * vec2(min(r, 1.2), 1.); c *= 1. - .42 * smoothstep(.32, .85, length(q)); c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, 1.02);
       c = mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c));
       c += (fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) - .5) / 255.; gl_FragColor = vec4(c, 1.);
     }`);

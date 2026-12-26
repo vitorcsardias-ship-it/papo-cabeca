@@ -117,3 +117,9 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
 .reage{font-size:46px;line-height:1;animation:reage 2.6s both}#mesa>.reage{position:absolute;left:22px;top:-58px}
 @keyframes reage{0%{transform:scale(.2)}12%{transform:scale(1.25)}22%,80%{transform:scale(1);opacity:1}100%{transform:translateY(-14px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.reage{animation:none}}
+
+/* fim de tarde: a cena aparece atrás dos botões */
+#mesa{background:linear-gradient(rgba(38,16,6,0),rgba(38,16,6,.72) 45%,rgba(30,12,5,.92));border-top:0;padding-top:22px}
+.plate,.fala,#aviso{background:#f6ead0;color:#2a1610;border-radius:4px;box-shadow:2px 3px 0 rgba(42,16,6,.75)}.plate span{color:#a3271a}.tag.vez .plate{background:var(--y)}.tag.fora .plate{background:#b9a98a;color:#5b4a38}.tag.fora .plate span{color:#5b4a38}
+#topo button,#lado button,#acoes button,#mesa #bReage,#reacoes{background:#3a1c0e;box-shadow:0 3px 0 #1c0b04}#acoes button{border-radius:6px}#acoes .no{background:var(--r)}#eu img{background:#6b3a1c;border-radius:8px}
+:root{--g:#34180c;--g2:#5b2f18}#painel{background:rgba(52,24,12,.996)}#topo button.txt,.ic{background:#3a1c0e}
