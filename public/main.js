@@ -2,7 +2,7 @@ import { Table, score, cat, handName, decide, HANDS, VAL, SUIT } from './poker.j
 import { PEOPLE, BY, TAUNT } from './people.js';
 import * as snd from './sound.js';
 import { connect, seal, open, pub, cid } from './net.js';
-import { MODES, novaMesa, regra, DOSES, PONTOS, VIDAS } from './vazas.js';
+import { MODES, novaMesa, regra, ESP, DOSES, PONTOS, VIDAS } from './vazas.js';
 import { rodadas } from './modos.js';
 
 const $ = id => document.getElementById(id), pick = a => a[Math.random() * a.length | 0];
@@ -19,9 +19,9 @@ const MO = g => MODES[g] ? g : 'poker', TR = g => !!MODES[g]?.truco, N = () => T
 // botões que trocam as regras da turma, e o resumo delas em uma linha
 function regBtns(after) {
   const r = opt.reg, muda = o => { opt.reg = regra({ ...opt.reg, ...o }); save('opt', opt); after(); }, gira = (l, v) => l[(l.indexOf(v) + 1) % l.length], v = r.v || DOSES;
-  return opt.mode === 'capote' ? [btn(`Doses: ${v}`, () => muda({ v: gira(VIDAS, v) }))] : TR(opt.mode) ? [btn(`Vai até ${r.p} pontos`, () => muda({ p: gira(PONTOS, r.p) })), btn(`Carta virada: ${r.c ? 'vale' : 'não vale'}`, () => muda({ c: !r.c }))] : [];
+  return opt.mode === 'capote' ? [...[['Modo raiz', false], ['Com cartas especiais', true]].map(([n, e]) => { const b = btn(n, () => muda({ e })); b.setAttribute('aria-pressed', r.e === e); return b; }), btn(`Doses: ${v}`, () => muda({ v: gira(VIDAS, v) }))] : TR(opt.mode) ? [btn(`Vai até ${r.p} pontos`, () => muda({ p: gira(PONTOS, r.p) })), btn(`Carta virada: ${r.c ? 'vale' : 'não vale'}`, () => muda({ c: !r.c }))] : [];
 }
-const regTxt = (g, r, n) => { r = regra(r); return g === 'capote' ? ` ${r.v || DOSES} doses para cada um.` : TR(g) ? ` Vai até ${r.p} pontos${r.c ? '' : ', sem carta virada'}.` : ''; };
+const regTxt = (g, r, n) => { r = regra(r); return g === 'capote' ? ` ${r.v || DOSES} doses para cada um. ${r.e ? 'Com cartas especiais.' : 'Modo raiz, sem cartas especiais.'}` : TR(g) ? ` Vai até ${r.p} pontos${r.c ? '' : ', sem carta virada'}.` : ''; };
 const VZ = () => G && G.mode !== 'poker', vivo = p => TR(G.mode) || p.stack > 0; // no truco ninguém sai da mesa por ficar zerado
 let sc, img = {}, G = null, run = 0, skip = false;
 const cardEl = (c, tag = 'div') => c == null ? `<${tag} class="card bk"></${tag}>` : `<${tag} class="card ${(c & 3) % 3 ? 'v' : ''}" aria-label="${VAL[c >> 2]} ${SUIT[c & 3]}"><b>${VAL[c >> 2]}</b><i>${SUIT[c & 3]}</i><em>${SUIT[c & 3]}</em></${tag}>`;
@@ -607,7 +607,7 @@ function menu() {
 function preview() { sc.seat(PEOPLE.filter(p => p.id !== opt.me)); }
 function setup() {
   $('gente').innerHTML = PEOPLE.map(p => `<button role="radio" id="p-${p.id}"><img src="${img[p.id]}" alt="">${p.n}</button>`).join('');
-  const sync = () => { PEOPLE.forEach(p => $('p-' + p.id).setAttribute('aria-checked', p.id === opt.me)); $('bio').textContent = BY[opt.me].bio; $('nome').placeholder = BY[opt.me].n; tellMe(); const tr = TR(opt.mode); $('qtdL').textContent = tr ? 'Formato' : 'Adversários'; $('modoF').hidden = opt.mode !== 'poker'; $('regF').hidden = opt.mode === 'poker'; $('reg').replaceChildren(...regBtns(() => sync())); $('qtd').replaceChildren(...(tr ? [1, 3] : [1, 2, 3, 4, 5, 6]).map(n => { const b = btn(tr ? (n > 1 ? 'Em duplas' : '1 contra 1') : n, () => { setN(n); sync(); }); b.setAttribute('aria-pressed', n === N()); return b; }));
+  const sync = () => { PEOPLE.forEach(p => $('p-' + p.id).setAttribute('aria-checked', p.id === opt.me)); $('bio').textContent = BY[opt.me].bio; $('nome').placeholder = BY[opt.me].n; tellMe(); const tr = TR(opt.mode); $('qtdL').textContent = tr ? 'Formato' : 'Adversários'; $('modoF').hidden = opt.mode !== 'poker'; $('regF').hidden = opt.mode === 'poker'; $('reg').replaceChildren(...regBtns(() => sync())); $('regD').textContent = opt.mode !== 'capote' ? '' : opt.reg.e ? `Cada pessoa recebe uma carta com habilidade por rodada: ${ESP.slice(1).map(e => e.n.toLowerCase()).join(', ')}.` : 'Só o baralho e o palpite, como na mesa do bar.'; $('qtd').replaceChildren(...(tr ? [1, 3] : [1, 2, 3, 4, 5, 6]).map(n => { const b = btn(tr ? (n > 1 ? 'Em duplas' : '1 contra 1') : n, () => { setN(n); sync(); }); b.setAttribute('aria-pressed', n === N()); return b; }));
     $('jogos').replaceChildren(...Object.entries(MODES).map(([k, m]) => { const b = btn('', () => { opt.mode = k; sync(); ui(); $('jogos').querySelector('[aria-checked=true]').focus({ preventScroll: true }); }); b.innerHTML = cardEl({ poker: 51, mineiro: 8, paulista: 7, capote: 42 }[k], 'span') + `<b>${m.n}</b><small>${m.d}</small>`; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', k === opt.mode); return b; })); $('modo').replaceChildren(...[[true, 'Vale'], [false, 'Jogo limpo']].map(([v, s]) => { const b = btn(s, () => { opt.mut = v; sync(); }); b.setAttribute('aria-pressed', v === opt.mut); return b; })); save('opt', opt); }; setup.sync = sync;
   PEOPLE.forEach(p => $('p-' + p.id).onclick = () => { opt.me = p.id; sync(); preview(); }); sync();
   $('nome').value = opt.nome; $('nome').oninput = () => { opt.nome = $('nome').value; save('opt', opt); clearTimeout(setup.t); setup.t = setTimeout(tellMe, 500); }; $('bAmigos').onclick = () => { snd.wake(); snd.set(opt); hush(); enter(Math.random().toString(36).slice(2, 8).padEnd(6, '0')); }; $('bJogar').onclick = () => { want = null; snd.wake(); snd.set(opt); newGame(); }; $('bCont').onclick = () => { want = null; snd.wake(); snd.set(opt); const s = load('game'); if (s) sit(s); else menu(); };

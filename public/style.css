@@ -183,3 +183,10 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
 @media(max-width:400px){#acoes:has(.tampa){gap:5px}#acoes .tampa{flex-basis:44px;width:44px;height:48px}#acoes .vai{font-size:16px}}
 .plate .copos{display:inline-flex}.plate .copos,.plate span:has(>.copos){font-size:0}.plate em{font-size:13px;margin-left:5px;vertical-align:1px}
 @media(max-height:560px){.plate .copos i{width:8px;height:11px;flex:none}}
+
+/* cartas especiais */
+#reg{flex-wrap:wrap}#regD{margin:6px 0 0;font-size:15px;opacity:.9}#regD:empty{display:none}.ops2 [aria-pressed=true]{background:var(--y);color:var(--ink)}
+#mao .esp{display:inline-block;background:var(--y);color:var(--ink);border-radius:99px;padding:0 10px;margin-left:6px;font-size:14px;white-space:nowrap}
+.plate u{text-decoration:none;color:#c77f0c;font-size:14px;margin-left:4px}.tag.vez .plate u{color:#7a1e12}
+#acoes .espP{display:grid;gap:6px;width:min(560px,100%);text-align:center;font-weight:700}.espP .linha{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}#acoes .espP button{flex:1 1 90px;min-height:44px;font-size:16px}#acoes .espB{max-width:260px}
+#grito.longo{white-space:normal;text-align:center;width:min(94vw,1000px);line-height:.95}

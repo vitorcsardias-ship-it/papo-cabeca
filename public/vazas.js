@@ -13,7 +13,17 @@ export const MODES = {
 export const FIM = 12;
 // regras que a turma escolhe: p = pontos do truco, c = vale carta virada, v = doses do capote (0 = o normal, 4)
 export const PONTOS = [6, 12, 24], VIDAS = [3, 4, 5, 6];
-export const regra = r => ({ p: PONTOS.includes(r?.p) ? r.p : FIM, c: r?.c !== false, v: VIDAS.includes(r?.v) ? r.v : 0 });
+export const regra = r => ({ p: PONTOS.includes(r?.p) ? r.p : FIM, c: r?.c !== false, v: VIDAS.includes(r?.v) ? r.v : 0, e: r?.e === true });
+// cartas especiais do capote (e = true); no modo raiz ninguém recebe. alvo: pede uma pessoa; muda: pede mais ou menos
+export const ESP = [null,
+  { n: 'Passa a saideira', d: 'Se você errar o palpite, uma das suas doses vai para quem você escolher.', alvo: true },
+  { n: 'Olho gordo', d: 'Espie uma carta da mão de alguém. Só você vê.', alvo: true },
+  { n: 'Troca a vira', d: 'Sai uma vira nova e a manilha muda para todo mundo.' },
+  { n: 'Mundo ao contrário', d: 'Nesta vaza, a carta mais fraca é que ganha.' },
+  { n: 'Pensando bem', d: 'Mude o seu palpite em uma tampinha.', muda: true },
+  { n: 'Café forte', d: 'Se você errar o palpite, bebe uma dose a menos.' },
+  { n: 'Vaza batizada', d: 'Quem levar esta vaza bebe uma dose a mais no fim da rodada.' },
+];
 export const manilha = vira => ORD[(ORD.indexOf(vira >> 2) + 1) % 10];
 // força da carta; vira = null no mineiro. De 20 para cima é manilha
 export const power = (c, vira) => { if (vira == null) { const k = FIXAS.indexOf(c); return k >= 0 ? 20 + k : ORD.indexOf(c >> 2); } return c >> 2 === manilha(vira) ? 20 + NAIPE[c & 3] : ORD.indexOf(c >> 2); };
@@ -72,26 +82,41 @@ export const DOSES = 4; // stack no capote = copinhos cheios que ainda faltam be
 // 1, 2, 3, 4, 5, 4, 3, 2 cartas e volta
 export const cartasNaMao = h => { const m = (h - 1) % 8; return m < 5 ? m + 1 : 9 - m; };
 export class Capote extends Base {
-  constructor(ids, R = Math.random, reg) { super(ids, regra(reg).v || DOSES, R); this.max = this.p[0].stack; }
+  constructor(ids, R = Math.random, reg) { super(ids, regra(reg).v || DOSES, R); this.max = this.p[0].stack; this.esp = regra(reg).e; }
+  force(c) { return power(c, this.vira); }
+  pw(c) { return this.inv ? 23 - this.force(c) : this.force(c); } // mundo ao contrário: a fraca vira forte
   start(d0, given, k = 1) {
-    for (const p of this.p) { p.fold = p.stack <= 0; p.bid = null; p.made = 0; } const ok = p => !p.fold;
-    this.dealer = d0 ?? this.after(this.dealer, ok); this.give(k, true, given); this.turn = this.lead = this.after(this.dealer, ok); this.phase = 'bid';
+    for (const p of this.p) { p.fold = p.stack <= 0; p.bid = null; p.made = 0; p.sp = 0; p.usou = false; p.cafe = false; p.passa = -1; p.pinga = 0; } this.inv = this.bat = false; const ok = p => !p.fold;
+    this.dealer = d0 ?? this.after(this.dealer, ok); this.give(k, true, given); if (this.esp && !given) this.p.forEach((p, i) => { if (!p.fold) do p.sp = 1 + Math.floor(this.R() * 7); while (p.sp === 2 && !this.hum[i]); }); this.turn = this.lead = this.after(this.dealer, ok); this.phase = 'bid';
   }
   get sum() { return this.p.reduce((s, p) => s + (p.bid || 0), 0); }
   // palpites permitidos: o último a falar não pode fechar a conta
   bids() { const last = this.live.filter(p => p.bid == null).length === 1; return Array.from({ length: this.k + 1 }, (_, n) => n).filter(n => !last || this.sum + n !== this.k); }
-  act(type, c) {
+  // a especial i pode ser usada agora? a = lugar escolhido, ou mais/menos uma tampinha
+  pode(i, c, a) { const p = this.p[i], e = ESP[c]; if (!e || this.phase !== 'play' || this.turn !== i || p.sp !== c) return false; if (e.alvo) return a !== i && !!this.p[a] && !this.p[a].fold; return !e.muda || Math.abs(a) === 1 && p.bid + a >= 0 && p.bid + a <= this.k; }
+  // usa a especial e a vez continua. z = o que só quem comanda sabe (a vira nova, a carta espiada)
+  usa(c, a, z) {
+    const i = this.turn, p = this.p[i]; p.sp = 0; p.usou = true;
+    if (c === 1) p.passa = a; else if (c === 2) z ??= this.p[a].cards[Math.floor(this.R() * this.p[a].cards.length)] ?? -1;
+    else if (c === 3) { if (z == null) { const tem = new Set([this.vira, ...this.gone, ...this.p.flatMap(q => q.cards)]); z = shuffle(DECK.filter(x => !tem.has(x)), this.R)[0] ?? this.vira; } this.gone.push(this.vira); this.vira = z; }
+    else if (c === 4) this.inv = true; else if (c === 5) p.bid += a; else if (c === 6) p.cafe = true; else if (c === 7) this.bat = true;
+    return { i, type: 'sp', c, a, z };
+  }
+  act(type, c, h, a, z) {
+    if (type === 'sp' && this.phase === 'play') return this.usa(c, a, z);
     const i = this.turn, p = this.p[i], ok = q => !q.fold, r = { i, type, c };
     if (this.phase === 'bid' && type === 'bid') { const b = this.bids(); p.bid = r.c = b.includes(c) ? c : b[0]; if (this.live.every(q => q.bid != null)) { this.phase = 'play'; this.turn = this.lead; } else this.turn = this.after(i, ok); }
     else if (this.phase === 'play' && type === 'play') { this.put(i, c); if (this.tb.length === this.live.length) this.phase = 'trick'; else this.turn = this.after(i, ok); }
     else throw new Error('jogada inválida: ' + type + ' em ' + this.phase);
     return r;
   }
-  close() { const k = top(this.tb, c => this.pw(c), i => i), w = k < 0 ? -1 : this.tb[k].i; this.tb = []; this.tricks.push(w); if (w >= 0) { this.p[w].made++; this.lead = w; } this.turn = this.lead; this.phase = this.tricks.length === this.k ? 'end' : 'play'; return w; }
+  close() { const k = top(this.tb, c => this.pw(c), i => i), w = k < 0 ? -1 : this.tb[k].i; this.tb = []; this.tricks.push(w); if (w >= 0) { this.p[w].made++; if (this.bat) this.p[w].pinga++; this.lead = w; } this.inv = this.bat = false; this.turn = this.lead; this.phase = this.tricks.length === this.k ? 'end' : 'play'; return w; }
   // cada vaza de diferença custa uma vida; se todo mundo cairia junto, quem errou menos fica com uma
   finish() {
-    const l = this.live, lost = {}, left = p => p.stack - Math.abs(p.bid - p.made); l.forEach(p => lost[this.p.indexOf(p)] = Math.abs(p.bid - p.made));
-    const best = Math.max(...l.map(left)); l.forEach(p => { const n = left(p); p.stack = best <= 0 && n === best ? 1 : Math.max(0, n); }); this.phase = 'idle'; return { lost };
+    const l = this.live, lost = {}, erro = {}, fx = [], at = p => this.p.indexOf(p), left = p => p.stack - lost[at(p)]; l.forEach(p => lost[at(p)] = erro[at(p)] = Math.abs(p.bid - p.made));
+    l.forEach(p => { const i = at(p); if (p.cafe && lost[i]) { lost[i]--; fx.push([6, i]); } if (p.passa >= 0 && lost[i] && lost[p.passa] != null) { lost[i]--; p.deu = p.passa; } else p.deu = -1; });
+    l.forEach(p => { if (p.deu >= 0) { lost[p.deu]++; fx.push([1, at(p), p.deu]); } if (p.pinga) { lost[at(p)] += p.pinga; fx.push([7, at(p)]); } });
+    const best = Math.max(...l.map(left)); l.forEach(p => { const n = left(p); p.stack = best <= 0 && n === best ? 1 : Math.max(0, n); }); this.phase = 'idle'; return { lost, erro, fx };
   }
 }
 
@@ -99,7 +124,7 @@ export class Capote extends Base {
 const low = (a, pw) => a.reduce((x, y) => pw(y) < pw(x) ? y : x), high = (a, pw) => a.reduce((x, y) => pw(y) > pw(x) ? y : x);
 // distribui o que ninguém viu e joga a mão até o fim; devolve a mesa simulada
 function sim(T, i, first, R) {
-  const own = T.p[i].cards, used = new Set([...own, ...T.gone, ...(T.vira == null ? [] : [T.vira])]), d = shuffle(DECK.filter(c => !used.has(c)), R), pw = c => T.pw(c);
+  const own = T.p[i].cards, used = new Set([...own, ...T.gone, ...(T.vira == null ? [] : [T.vira])]), d = shuffle(DECK.filter(c => !used.has(c)), R), pw = c => S.pw(c);
   const S = Object.create(Object.getPrototypeOf(T)); Object.assign(S, T, { tb: T.tb.slice(), tricks: T.tricks.slice(), gone: [] });
   const on = new Set(T.tb.map(x => x.i)), rest = T.k - T.tricks.length; S.p = T.p.map((p, j) => ({ ...p, cards: j === i ? own.slice() : p.fold ? [] : d.splice(0, rest - (on.has(j) ? 1 : 0)) }));
   if (S.phase === 'ask') { S.phase = 'play'; S.turn = T.back; S.ask = null; } else if (S.phase === 'onze') { S.phase = 'play'; S.turn = S.lead; }
@@ -138,5 +163,17 @@ export function pensa(T, i, s, { R = Math.random, heat = 0, n = 50 } = {}) {
   // carta que não ganha de ninguém pode ir virada, para esconder o jogo
   const perde = T.tb.length && pw(c) < Math.max(...T.tb.map(x => x.h ? -1 : pw(x.c)));
   return { type: 'play', c, h: l.hide && !!perde && R() < .3 };
+}
+// quanto a pessoa deve errar jogando o melhor que dá
+const erra = (T, i, R, n = 14) => Math.min(...T.p[i].cards.map(c => { let e = 0; for (let k = 0; k < n; k++) { const p = sim(T, i, c, R).p[i]; e += Math.abs(p.bid - p.made); } return e / n; }));
+// o computador decide se usa a especial antes de jogar: { type, c, a } ou null
+export function especial(T, i, R = Math.random) {
+  const p = T.p[i], c = p.sp; if (!c || T.phase !== 'play' || T.turn !== i) return null;
+  const com = f => { const S = Object.create(Object.getPrototypeOf(T)); Object.assign(S, T, { p: T.p.map(q => ({ ...q })), gone: T.gone.slice() }); f(S); return erra(S, i, R); }, agora = erra(T, i, R), fim = T.tricks.length >= T.k - 1, usa = a => ({ type: 'sp', c, a: a ?? 0 });
+  const o = T.p.map((_, j) => j).filter(j => j !== i && !T.p[j].fold), alvo = o[Math.floor(R() * o.length)];
+  if (c === 1) return agora > .5 && alvo != null ? usa(alvo) : null; if (c === 6) return agora > .5 ? usa() : null;
+  if (c === 3) return agora > .7 && R() < .7 ? usa() : null; if (c === 4) return agora - com(S => { S.inv = true; }) > .3 ? usa() : null;
+  if (c === 5) { const l = [-1, 1].filter(a => T.pode(i, c, a)).map(a => [com(S => { S.p[i].bid += a; }), a]).sort((x, y) => x[0] - y[0])[0]; return l && agora - l[0] > .35 ? usa(l[1]) : null; }
+  return c === 7 && p.bid <= p.made && (fim || R() < .4) ? usa() : null;
 }
 export const novaMesa = (mode, ids, R, reg) => mode === 'capote' ? new Capote(ids, R, reg) : new Truco(ids, mode, R, reg);

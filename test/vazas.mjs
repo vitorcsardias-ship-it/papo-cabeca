@@ -1,4 +1,4 @@
-import { Truco, Capote, pensa, power, manilha, DECK, cartasNaMao, FIM } from '../public/vazas.js'; import { VAL } from '../public/poker.js'; import assert from 'assert';
+import { Truco, Capote, pensa, especial, ESP, power, manilha, DECK, cartasNaMao, FIM } from '../public/vazas.js'; import { VAL } from '../public/poker.js'; import assert from 'assert';
 const C = t => VAL.indexOf(t.slice(0, -1)) * 4 + 'cdhs'.indexOf(t.slice(-1)), P = { firme: .5, bravo: .5, blefe: .5 };
 assert.equal(DECK.length, 40);
 // força: mineiro fixo; paulista pela vira
@@ -25,3 +25,16 @@ for (const n of [2, 4, 7]) { let hands = 0, err = 0, tot = 0; for (let k = 0; k 
 console.log('vazas ok', st, 'pior jogada', pior.toFixed(0) + 'ms', (Date.now() - T0) / 1000 + 's');
 // regras da turma: pontos, carta virada e vidas; valor inválido volta ao padrão
 { const t = new Truco(['a', 'b'], 'paulista', Math.random, { p: 6, c: false }); t.p[0].stack = 5; t.start(1); assert.equal(t.phase, 'onze'); t.act('yes'); t.tricks = [0]; assert.equal(t.legal(0).hide, false); t.over(0); t.finish(); assert.equal(t.p[0].stack, 6); const u = new Truco(['a', 'b'], 'mineiro', Math.random, { p: 999 }); assert.equal(u.fim, 12); u.start(1); u.tricks = [0]; assert.equal(u.legal(0).hide, true); assert.equal(new Capote(['a', 'b'], Math.random, { v: 5 }).p[1].stack, 5); assert.equal(new Capote(['a', 'b']).p[1].stack, 4); }
+// cartas especiais: raiz não dá nenhuma; cada efeito faz o que diz; computador usa e a partida sempre acaba
+{ const raiz = new Capote(['a', 'b', 'c']); raiz.start(2, null, 3); assert(raiz.p.every(p => !p.sp)); assert.equal(raiz.pode(0, 6, 0), false);
+  const nova = () => { const t = new Capote(['a', 'b', 'c'], Math.random, { e: true }); t.hum = [true, true, true]; t.start(2, null, 2); assert(t.p.every(p => ESP[p.sp])); t.act('bid', 0); t.act('bid', 0); t.act('bid', 0); return t; }, usa = (t, c, a = 0) => { t.p[t.turn].sp = c; assert(t.pode(t.turn, c, a)); const i = t.turn, r = t.act('sp', c, 0, a); assert.equal(t.turn, i); assert.equal(t.phase, 'play'); assert.equal(t.pode(i, c, a), false); return r; };
+  let t = nova(); usa(t, 6); t.p[0].made = 2; assert.deepEqual(t.finish().lost, { 0: 1, 1: 0, 2: 0 });
+  t = nova(); usa(t, 1, 2); t.p[0].made = 1; t.finish(); assert.deepEqual(t.p.map(p => p.stack), [4, 4, 3]);
+  t = nova(); usa(t, 1, 2); assert.deepEqual(t.finish().lost, { 0: 0, 1: 0, 2: 0 });
+  t = nova(); const v = t.vira, r = usa(t, 3); assert.notEqual(t.vira, v); assert(!t.p.some(p => p.cards.includes(r.z)));
+  t = nova(); t.p[0].sp = 5; assert.equal(t.pode(0, 5, -1), false); usa(t, 5, 1); assert.equal(t.p[0].bid, 1);
+  t = nova(); const e = usa(t, 2, 1); assert(t.p[1].cards.includes(e.z));
+  t = nova(); usa(t, 4); t.vira = 0; t.p[0].cards = [4 * 4, 1]; t.p[1].cards = [2 * 4, 2]; t.p[2].cards = [6 * 4, 3]; t.vira = 12 * 4; t.p[1].cards = [3 * 4, 2]; t.p[0].cards = [1 * 4, 6]; t.p[2].cards = [2 * 4, 3]; t.act('play', 4); t.act('play', 12); t.act('play', 8); assert.equal(t.close(), 2); assert.equal(t.inv, false);
+  t = nova(); usa(t, 7); t.vira = 12 * 4; t.p[0].cards = [1 * 4, 6]; t.p[1].cards = [3 * 4, 2]; t.p[2].cards = [2 * 4, 3]; t.act('play', 4); t.act('play', 12); t.act('play', 8); assert.equal(t.close(), 0); assert.equal(t.p[0].pinga, 1); assert.equal(t.bat, false);
+  const n = {}; for (const m of [2, 4, 7]) for (let k = 0; k < 5; k++) { const t = new Capote(Array(m).fill('x'), Math.random, { e: true }); let h = 0; while (t.p.filter(p => p.stack > 0).length > 1) { assert(h++ < 300); t.start(undefined, null, cartasNaMao(h)); while (t.phase !== 'end') { if (t.phase === 'trick') { t.close(); continue; } const s = especial(t, t.turn); if (s) { assert(t.pode(t.turn, s.c, s.a)); n[s.c] = (n[s.c] || 0) + 1; t.act('sp', s.c, 0, s.a); } const d = pensa(t, t.turn, P, { n: 8 }); t.act(d.type, d.c); } t.finish(); } assert.equal(t.p.filter(p => p.stack > 0).length, 1); }
+  console.log('especiais usadas pelo computador', n); }

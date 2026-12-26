@@ -1,5 +1,5 @@
 // Fluxo do truco e do capote na tela. As regras ficam em vazas.js; a mesa, o squad e o menu, em main.js.
-import { MODES, pensa, cartasNaMao, manilha } from './vazas.js';
+import { MODES, ESP, pensa, especial, cartasNaMao, manilha } from './vazas.js';
 import { VAL, SUIT } from './poker.js';
 const GRITO = ['', 'Truco!', 'Seis!', 'Nove!', 'Doze!'], JOGO = ['play', 'ask', 'onze', 'bid'];
 const nomeC = c => VAL[c >> 2] + SUIT[c & 3], pl = (n, s) => `${n} ${s}${n === 1 ? '' : 's'}`;
@@ -16,17 +16,18 @@ export function rodadas(x) {
     x.tags().forEach((e, i) => {
       const p = t.p[i + 1], d = e.plate.firstChild; e.plate.hidden = tr() && !G.in[i + 1]; d.innerHTML = '<div class="plate"><b></b><span></span></div>'; d.querySelector('b').textContent = nameOf(i + 1);
       d.querySelector('span').textContent = tr() ? (G.espia ? (dupla ? `Dupla de ${nameOf(i + 1 === 2 ? 0 : i + 1 === 3 ? 1 : 3)}` : pl(p.stack, 'ponto')) : dupla && meu(i + 1) ? 'Sua dupla' : 'Contra você') : '';
-      if (!tr()) d.querySelector('span').innerHTML = !G.in[i + 1] ? 'Capotou' : copos(p, t) + (p.bid != null && G.live ? ` <em>${p.made} de ${p.bid}</em>` : '');
+      if (!tr()) d.querySelector('span').innerHTML = !G.in[i + 1] ? 'Capotou' : copos(p, t) + (p.bid != null && G.live ? ` <em>${p.made} de ${p.bid}</em>` : '') + (t.esp && G.live && !p.usou ? '<u title="Tem carta especial">★</u>' : '');
       e.plate.classList.toggle('vez', vez === i + 1); e.plate.classList.toggle('fora', !tr() && !G.in[i + 1]); e.bet.firstChild.replaceChildren();
-      if (G.open[i + 1]) d.insertAdjacentHTML('beforeend', '<div class="mini">' + G.open[i + 1].map(c => x.cardEl(c)).join('') + '</div>');
+      const ab = (G.open[i + 1] || []).filter(c => tr() || !t.gone.includes(c)); if (ab.length) d.insertAdjacentHTML('beforeend', '<div class="mini">' + ab.map(c => x.cardEl(c)).join('') + '</div>');
     });
     const me = t.p[0], mine = vez === 0 && G.input, cego = t.ferro; x.tags().me.bet.firstChild.replaceChildren();
     const man = t.vira == null ? '' : `Manilha ${VAL[manilha(t.vira)]}`;
-    x.pot().firstChild.replaceChildren(...(G.live ? [line('bet pote', tr() ? (t.ask ? `Vale ${t.val}, pediram ${t.esc[t.ask]}` : `Vale ${t.val}`) + (man && `. ${man}`) : man)] : []));
+    x.pot().firstChild.replaceChildren(...(G.live ? [line('bet pote', tr() ? (t.ask ? `Vale ${t.val}, pediram ${t.esc[t.ask]}` : `Vale ${t.val}`) + (man && `. ${man}`) : man + (t.inv ? '. A mais fraca ganha!' : '') + (t.bat ? '. Vaza batizada!' : ''))] : []));
     if (tr()) $('euFichas').textContent = pl(me.stack, 'ponto'); else { $('euFichas').innerHTML = copos(me, t); $('euFichas').setAttribute('aria-label', doses(me.stack)); }
     const c = $('cartas'); c.dataset.n = me.cards.length > 2 ? me.cards.length : me.cards.length === 1 ? 1 : 2; c.classList.toggle('fold', !tr() && me.fold); c.classList.toggle('joga', mine && t.phase === 'play');
-    c.innerHTML = me.cards.map(k => x.cardEl(cego ? null : k, 'button')).join(''); [...c.children].forEach((b, k) => { b.disabled = !(mine && t.phase === 'play'); b.style.opacity = 1; if (cego) b.setAttribute('aria-label', `Carta ${k + 1}, fechada`); else if (t.pw(me.cards[k]) >= 20) { b.classList.add('manilha'); b.setAttribute('aria-label', b.getAttribute('aria-label') + ', manilha'); } });
+    c.innerHTML = me.cards.map(k => x.cardEl(cego ? null : k, 'button')).join(''); [...c.children].forEach((b, k) => { b.disabled = !(mine && t.phase === 'play'); b.style.opacity = 1; if (cego) b.setAttribute('aria-label', `Carta ${k + 1}, fechada`); else if ((tr() ? t.pw(me.cards[k]) : t.force(me.cards[k])) >= 20) { b.classList.add('manilha'); b.setAttribute('aria-label', b.getAttribute('aria-label') + ', manilha'); } });
     $('mao').textContent = G.espia ? 'Você está assistindo. Entra na próxima partida, ou antes se abrir lugar.' : !G.in[0] ? 'Você capotou. Agora é só assistir do chão.' : !G.live ? $('mao').textContent : cego ? 'Mão de ferro: ninguém vê as próprias cartas.' : t.phase === 'onze' ? '' : tr() ? '' : me.bid == null ? (mine && t.phase === 'bid' ? 'Quantas vazas você leva? Toque nas tampinhas.' : '') : `Seu palpite: ${me.bid}. Você já fez ${me.made}.`;
+    if (!tr() && G.live && me.sp && !G.espia) { const e = line('esp', '★ ' + ESP[me.sp].n); e.title = ESP[me.sp].d; $('mao').append(' ', e); }
     // no celular e em mesa cheia, as cartas jogadas aparecem grandes aqui
     const v = $('naMesa'), tb = G.fim?.tb || t.tb, um = (c, s, k = '') => { const e = line('jg1 ' + k, ''); e.innerHTML = x.cardEl(c, 'span'); e.append(line('', s)); return e; }; v.hidden = !G.live || (!tb.length && t.vira == null); v.classList.toggle('cheia', t.p.length > 4);
     v.replaceChildren(...(t.vira == null ? [] : [um(t.vira, 'Vira', 'vira')]), ...tb.map(y => um(y.h ? null : y.c, quem(y.i), G.fim && y.i !== G.fim.w ? 'perde' : '')));
@@ -42,9 +43,9 @@ export function rodadas(x) {
   // ---------- a mão ----------
   async function hand() {
     const G = x.G(), t = G.t, st = t.p.map(p => p.stack); G.hand++; G.fim = null; x.fresh(); t.hum = t.p.map((_, i) => !i || !!G.who[i]);
-    const k = tr() ? 3 : cartasNaMao(G.hand); t.start(G.d0, null, k); G.d0 = undefined; t.dealt = t.p.map(p => p.cards.slice());
+    const k = tr() ? 3 : cartasNaMao(G.hand); t.start(G.d0, null, k); G.d0 = undefined; t.dealt = t.p.map(p => p.sp ? [...p.cards, 100 + p.sp] : p.cards.slice()); // a especial vai lacrada junto com as cartas
     if (G.role === 'host') {
-      const pub = x.pub(), cs = await guard(Promise.all(t.p.map((p, i) => G.who[i] && p.cards.length ? x.seal(G.who[i].pub, p.cards) : 0)));
+      const pub = x.pub(), cs = await guard(Promise.all(t.p.map((p, i) => G.who[i] && p.cards.length ? x.seal(G.who[i].pub, t.dealt[i]) : 0)));
       G.log = { k: G.gid + '.' + G.hand, hd: { g: G.mode, v: t.vira, n: k, h: G.hand, d: t.dealer, sb: 5, st, m: G.m, mut: false, cs, cn: G.cen, rg: G.reg, ids: G.ids, nm: G.nm, w: x.whoList(), pub, tt: G.turn }, ev: [] }; x.publish();
       G.extra.splice(0).forEach(([i, s]) => x.speak(i, s));
     }
@@ -66,7 +67,8 @@ export function rodadas(x) {
   const mao = () => { const t = T(); return t.tricks.length; };
   // aplica a jogada na mesa e mostra
   function apply(d, fala) {
-    const G = x.G(), t = G.t, i = t.turn, s = i - 1, r = t.act(d.type, d.c, d.h); G.n++; G.deadline = 0; send(['v', i, r.type, r.c ?? -1, r.h ? 1 : 0]);
+    const G = x.G(), t = G.t, i = t.turn, s = i - 1, r = t.act(d.type, d.c, d.h, d.a, d.z); G.n++; G.deadline = 0; send(r.type === 'sp' ? ['v', i, 'sp', r.c, 0, r.a ?? 0, r.c === 3 ? r.z : -1, d.s || 0] : ['v', i, r.type, r.c ?? -1, r.h ? 1 : 0]);
+    if (r.type === 'sp') { mostraEsp(r); draw(); return r; }
     if (r.type === 'play') { snd.fx('card'); sc().joga(s, r.c, r.h, D(340)); if (r.h && i) say(`${nameOf(i)} jogou carta virada`, 1700); }
     else if (r.type === 'bid') { snd.fx('caps'); sc().act(s, 'aposta', .6); sc().palpite(s, r.c, 0); talk(i, r.c ? `Faço ${r.c}.` : 'Não faço nenhuma.'); say(`${quem(i)}: ${r.c ? pl(r.c, 'tampinha') : 'nenhuma tampinha'}`, 1600); }
     else if (r.type === 'raise') { G.est[i].t++; drama(i, t.ask); talk(i, grito(t)); say(`${quem(i)} pediu ${grito(t).slice(0, -1).toLowerCase()}. Vale ${r.val}!`, 2600); }
@@ -74,7 +76,16 @@ export function rodadas(x) {
     else { G.est[i].c++; snd.fx('fold'); sc().set(s, { fold: 1 }); talk(i, fala || 'Corri.'); say(`${quem(i)} correu`, 1900); }
     draw(); return r;
   }
-  const pausa = r => wait(r.type === 'play' ? 520 : r.type === 'bid' ? 650 : r.type === 'raise' ? 2100 : 1150);
+  // alguém usou a carta especial
+  function mostraEsp(r) {
+    const G = x.G(), t = G.t, { i, c, a, z } = r, s = i - 1, q = quem(i), al = ESP[c].alvo ? (a || G.espia ? nameOf(a) : 'você') : '', p = t.p[i];
+    snd.fx('special'); sc().act(s, 'festa', 1); if (i) sc().foco(s, D(1100)); berra(ESP[c].n + '!', 1); sc().treme(350, .04);
+    if (c === 3) { snd.fx('card'); sc().vira(z, D(420)); } if (c === 5) sc().palpite(s, p.bid, p.made);
+    if (c === 2 && soEu(i) && z >= 0) G.open[a] = [z];
+    say(c === 1 ? `Se ${q === 'Você' ? 'você' : q} errar, uma dose vai para ${al}` : c === 2 ? (soEu(i) && z >= 0 ? `${al} tem ${nomeC(z)}` : `${q} espiou uma carta de ${al}`) : c === 3 ? `Vira nova: ${nomeC(z)}. Manilha agora é ${VAL[manilha(z)]}` : c === 4 ? 'Nesta vaza, a carta mais fraca ganha' : c === 5 ? `${q} mudou o palpite para ${p.bid}` : c === 6 ? `Se ${q === 'Você' ? 'você' : q} errar, bebe uma a menos` : 'Quem levar esta vaza bebe uma a mais', 3200);
+    if (c === 1 && !a && !G.espia) x.zum([60, 40, 60]);
+  }
+  const pausa = r => wait(r.type === 'sp' ? 1900 : r.type === 'play' ? 520 : r.type === 'bid' ? 650 : r.type === 'raise' ? 2100 : 1150);
   const berra = (s, k) => { const e = $('grito'); e.textContent = s; e.dataset.k = k; e.classList.toggle('longo', s.length > 6); e.classList.remove('vai'); void e.offsetWidth; e.classList.add('vai'); };
   // bebeu a última dose: roda e cai para trás
   async function capota(i) {
@@ -92,7 +103,7 @@ export function rodadas(x) {
     if (w > 0) sc().set(w - 1, { mood: -1 }); await wait(1150); await guard(sc().recolhe(w < 0 ? null : w - 1, D(330))); G.fim = null; draw(); await wait(120);
   }
   async function bot(i) {
-    const G = x.G(), t = G.t, p = BY[t.p[i].id]; await wait(420 + Math.random() * 480); const d = pensa(t, i, p, { heat: G.heat[i] || 0 });
+    const G = x.G(), t = G.t, p = BY[t.p[i].id]; await wait(420 + Math.random() * 480); const es = !tr() && t.p[i].sp ? especial(t, i) : null; if (es) return pausa(apply(es)); const d = pensa(t, i, p, { heat: G.heat[i] || 0 });
     if (d.type === 'raise' && Math.random() < (d.bluff ? .8 : .14)) { x.tique(i); send(['t', i]); G.tells.push({ i, bluff: d.bluff }); await wait(1400); }
     await pausa(apply(d, d.type === 'no' ? pick(p.fold) : d.type === 'yes' && Math.random() < .6 ? pick(p.call) : ''));
   }
@@ -107,21 +118,26 @@ export function rodadas(x) {
     else if (t.phase === 'ask') { a.push(btn('Correr', () => go({ type: 'no' }), 'no'), btn(`Aceitar (${t.esc[t.ask]})`, () => go({ type: 'yes' }), 'sim')); if (sobe) a.push(sobe); }
     else if (t.phase === 'onze') { a.push(btn(`Correr (eles ganham ${t.esc[0]})`, () => go({ type: 'no' }), 'no'), btn(`Jogar valendo ${t.esc[1]}`, () => go({ type: 'yes' }), 'sim')); }
     else {
-      a.push(line('dica', 'Toque numa carta')); if (sobe) a.push(sobe);
+      a.push(line('dica', 'Toque numa carta')); if (sobe) a.push(sobe); if (!tr() && t.p[0].sp) { const c = t.p[0].sp; a.push(btn(`★ ${ESP[c].n}`, () => escolhe(c, a, go), 'sim espB')); }
       if (l.hide) { const b = btn('Jogar virada', () => { G.virada = !G.virada; b.classList.toggle('on', G.virada); b.setAttribute('aria-pressed', G.virada); b.textContent = G.virada ? 'Virada: escolha' : 'Jogar virada'; }); b.setAttribute('aria-pressed', false); a.push(b); }
     }
     draw(); $('acoes').replaceChildren(...a); ui();
   }
+  // explica a especial e pergunta em quem, ou para que lado
+  function escolhe(c, a, go) {
+    const t = T(), e = ESP[c], b = document.createElement('div'), l = line('linha', ''), usa = (n, v) => { const k = btn(n, () => go({ type: 'sp', c, a: v }), 'sim'); k.disabled = !t.pode(0, c, v); return k; }; b.className = 'espP'; b.append(line('', e.d), l);
+    l.append(btn('Voltar', () => { $('acoes').replaceChildren(...a); ui(); }), ...(e.alvo ? t.p.map((p, i) => i && !p.fold ? usa(nameOf(i), i) : null).filter(Boolean) : e.muda ? [usa(t.p[0].bid ? `Mudar para ${t.p[0].bid - 1}` : 'Menos uma', -1), usa(`Mudar para ${t.p[0].bid + 1}`, 1)] : [usa('Usar agora', 0)])); $('acoes').replaceChildren(b); ui();
+  }
   // acabou o tempo: joga a carta mais fraca, corre do truco, pede o palpite mais baixo possível
   const sozinho = (t, i) => t.phase === 'bid' ? { type: 'bid', c: t.bids()[0] } : t.phase === 'play' ? { type: 'play', c: t.p[i].cards.reduce((a, b) => t.pw(b) < t.pw(a) ? b : a) } : { type: 'no' };
   async function mine() { const r = apply(await guard(new Promise(openInput))); ui(); await pausa(r); }
-  const vale = (t, i, a) => t.phase === 'play' ? (a.type === 'play' ? t.p[i].cards.includes(a.c) : a.type === 'raise' && tr() && !!t.legal(i).raise) : t.phase === 'bid' ? a.type === 'bid' && t.bids().includes(a.c) : t.phase === 'ask' ? ['yes', 'no'].includes(a.type) || (a.type === 'raise' && !!t.legal(i).raise) : ['yes', 'no'].includes(a.type);
+  const vale = (t, i, a) => t.phase === 'play' ? (a.type === 'sp' ? !tr() && t.pode(i, a.c, a.a) : a.type === 'play' ? t.p[i].cards.includes(a.c) : a.type === 'raise' && tr() && !!t.legal(i).raise) : t.phase === 'bid' ? a.type === 'bid' && t.bids().includes(a.c) : t.phase === 'ask' ? ['yes', 'no'].includes(a.type) || (a.type === 'raise' && !!t.legal(i).raise) : ['yes', 'no'].includes(a.type);
   async function human(i) {
     const G = x.G(), t = G.t, until = Date.now() + G.turn * 1000 + 2500; let away = 0;
     for (;;) {
       await guard(new Promise(r => setTimeout(r, 120))); const p = x.pres(i);
       if (!p) { if ((away += 120) > 9000) { say(`${nameOf(i)} caiu. O computador assume até voltar.`, 2600); return bot(i); } continue; } away = 0;
-      const a = p.act; if (a && a.k === G.log.k && a.n === G.n) { const d = { type: a.t, c: a.c, h: !!a.h }; if (vale(t, i, d)) return pausa(apply(d)); }
+      const a = p.act; if (a && a.k === G.log.k && a.n === G.n) { const d = { type: a.t, c: a.c, h: !!a.h }; if (a.t === 'sp') d.a = a.a | 0; if (vale(t, i, d)) { if (d.type === 'sp' && d.c === 2) { const m = t.p[d.a].cards; d.z = m[Math.random() * m.length | 0] ?? -1; d.s = d.z < 0 ? 0 : await guard(x.seal(G.who[i].pub, [d.z])); } return pausa(apply(d)); } }
       if (Date.now() > until) return pausa(apply(sozinho(t, i)));
     }
   }
@@ -132,8 +148,8 @@ export function rodadas(x) {
     G.tells.forEach(({ i, bluff }) => { const k = G.notes[t.p[i].id] ??= { v: 0, b: 0, s: 0 }; k.v++; if (t.tricks.length > 1) { k.s++; if (bluff) k.b++; } });
     let ganhei, s;
     if (tr()) { if (r.win >= 0) t.p.forEach((_, i) => { if (i % 2 === r.win) G.est[i].g++; }); ganhei = r.win === 0; s = r.win < 0 ? 'Tudo empatado, ninguém pontua' : `${G.espia ? `${n === 2 ? '' : 'A dupla de '}${nameOf(r.win)} levou` : ganhei ? (n === 2 ? 'Você levou' : 'Nossa dupla levou') : n === 2 ? `${nameOf(1)} levou` : 'Eles levaram'} ${pl(r.pts, 'ponto')}`; if (r.win >= 0) for (let i = 1; i < n; i++) if (i % 2 === r.win) { sc().act(i - 1, 'festa', 1.7); if (!G.who[i] && (i === 1 || i === 2)) talk(i, pick(BY[t.p[i].id].win), 2800); } else sc().act(i - 1, 'triste', 1.7); }
-    else { for (const i in r.lost) { if (r.lost[i]) G.est[i].g += r.lost[i]; else G.est[i].x++; } const err = Object.entries(r.lost).filter(e => e[1]).map(e => +e[0]); ganhei = r.lost[0] === 0; s = !err.length ? 'Todo mundo acertou o palpite!' : err.map(i => `${quem(i)} bebe ${antes[i] - t.p[i].stack}`).join(', '); Object.keys(r.lost).map(Number).forEach(i => i && sc().act(i - 1, r.lost[i] ? 'triste' : 'festa', 1.6)); }
-    say(s); snd.fx(ganhei ? 'win' : 'caps'); G.live = false; t.p[0].cards = []; draw(); $('mao').textContent = G.espia || tr() || !G.in[0] || r.lost[0] == null ? '' : r.lost[0] ? `Você errou por ${r.lost[0]}. ${antes[0] > t.p[0].stack ? 'Vira!' : ''}` : 'Você acertou em cheio.'; x.keep();
+    else { for (const i in r.lost) { G.est[i].g += r.lost[i]; if (!r.erro[i]) G.est[i].x++; } const err = Object.entries(r.lost).filter(e => e[1]).map(e => +e[0]); ganhei = r.erro[0] === 0; const beb = err.filter(i => antes[i] > t.p[i].stack); s = !err.length ? (Object.values(r.erro).some(Boolean) ? 'Ninguém bebe desta vez!' : 'Todo mundo acertou o palpite!') : beb.length ? beb.map(i => `${quem(i)} bebe ${antes[i] - t.p[i].stack}`).join(', ') : 'Escaparam por pouco: ninguém bebe'; r.fx.forEach(([c, i, a]) => talk(i, c === 6 ? 'O café me salvou!' : c === 1 ? `Essa dose é sua, ${nameOf(a)}!` : 'Batizaram minha vaza!', 3000)); Object.keys(r.lost).map(Number).forEach(i => i && sc().act(i - 1, r.lost[i] ? 'triste' : 'festa', 1.6)); }
+    say(s); snd.fx(ganhei ? 'win' : 'caps'); G.live = false; t.p[0].cards = []; draw(); $('mao').textContent = G.espia || tr() || !G.in[0] || r.lost[0] == null ? '' : (r.erro[0] ? `Você errou por ${r.erro[0]}.` : 'Você acertou em cheio.') + (antes[0] > t.p[0].stack ? (r.erro[0] ? ' Vira!' : ' Mas sobrou dose para você. Vira!') : ''); x.keep();
     if (!tr()) { const l = antes.map((v, i) => [i, v - t.p[i].stack]).filter(e => e[1] > 0); if (l.length) { await wait(600); snd.fx('gole'); await guard(Promise.all(l.map(([i, q]) => sc().bebe(i - 1, q, D(q > 2 ? 620 : 900))))); } }
     if (ONLINE()) { $('acoes').replaceChildren(line('dica', tr() ? 'A próxima mão já vem' : 'A próxima rodada já vem')); ui(); if (G.role === 'host') await wait(3400); return; }
     await guard(new Promise(res => { $('acoes').replaceChildren(btn(acabou(t) ? 'Continuar' : tr() ? 'Próxima mão' : 'Próxima rodada', res, 'sim')); ui(); })); $('acoes').replaceChildren(); say('');
@@ -151,16 +167,16 @@ export function rodadas(x) {
   }
   // ---------- quem acompanha a mesa online ----------
   async function newHand(h, st) {
-    const G = x.G(), t = G.t; G.fim = null; x.fresh(); t.hum = t.p.map((_, i) => !!h.w[x.back(i)]); t.start(x.loc(h.d | 0), { vira: h.v == null ? null : h.v % 52 }, Math.min(5, h.n | 0));
-    const c = t.p[0].fold ? [] : (await guard(x.open(h.pub, h.cs[G.rot])) || []).map(k => k % 52); t.p[0].cards = c; await begin(c); if (JOGO.includes(t.phase)) x.onTurn();
+    const G = x.G(), t = G.t; G.fim = null; G.pubH = h.pub; x.fresh(); t.hum = t.p.map((_, i) => !!h.w[x.back(i)]); t.start(x.loc(h.d | 0), { vira: h.v == null ? null : h.v % 52 }, Math.min(5, h.n | 0));
+    let c = t.p[0].fold ? [] : (await guard(x.open(h.pub, h.cs[G.rot])) || []); const e = c.find(k => k > 100 && ESP[k - 100]); t.p[0].sp = t.esp && e ? e - 100 : 0; c = c.filter(k => k < 52); t.p[0].cards = c; await begin(c); if (JOGO.includes(t.phase)) x.onTurn();
   }
   async function play(e) {
     const G = x.G(), t = G.t;
-    if (e[0] === 'v') { const i = x.loc(e[1] | 0); if (!i) x.shut(); if (!JOGO.includes(t.phase) || t.turn !== i) return; const r = apply({ type: String(e[2]), c: e[3] | 0, h: !!e[4] }); ui(); await pausa(r); if (JOGO.includes(t.phase)) x.onTurn(); }
+    if (e[0] === 'v') { const i = x.loc(e[1] | 0); if (!i) x.shut(); if (!JOGO.includes(t.phase) || t.turn !== i) return; const d = { type: String(e[2]), c: e[3] | 0, h: !!e[4] }; if (d.type === 'sp') { if (!ESP[d.c]) return; d.a = ESP[d.c].alvo ? x.loc(e[5] | 0) : Math.sign(e[5] | 0); d.z = d.c === 3 ? Math.abs(e[6] | 0) % 52 : -1; if (d.c === 2 && soEu(i) && e[7]) d.z = ((await guard(x.open(G.pubH, e[7]))) || [-1])[0]; } const r = apply(d); ui(); await pausa(r); if (JOGO.includes(t.phase)) x.onTurn(); }
     else if (e[0] === 'f') { if (t.phase === 'trick') { await fecha(); if (JOGO.includes(t.phase)) x.onTurn(); } }
     else if (e[0] === 'e') { x.shut(); G.tells = e[1].map(([j, b]) => ({ i: x.loc(j), bluff: !!b })); if (t.phase === 'end') await end(); }
   }
-  function askMe() { const G = x.G(); G.asked = G.n; const n = G.n; openInput(a => { x.room().presence({ act: { k: G.key, n, t: a.type, c: a.c ?? -1, h: a.h ? 1 : 0 } }).catch(() => {}); $('acoes').replaceChildren(line('dica', 'Jogada enviada')); }); }
+  function askMe() { const G = x.G(); G.asked = G.n; const n = G.n; openInput(a => { x.room().presence({ act: { k: G.key, n, t: a.type, c: a.c ?? -1, h: a.h ? 1 : 0, a: a.type === 'sp' && ESP[a.c].alvo ? x.back(a.a) : a.a ?? 0 } }).catch(() => {}); $('acoes').replaceChildren(line('dica', 'Jogada enviada')); }); }
 
   // ---------- regras ----------
   const cd = s => s.split(' ').map(k => VAL.indexOf(k.slice(0, -1)) * 4 + 'cdhs'.indexOf(k.slice(-1))), mini = s => `<div class="mini">${cd(s).map(c => x.cardEl(c)).join('')}</div>`;
@@ -171,7 +187,7 @@ export function rodadas(x) {
   function ajuda(g) {
     const m = MODES[g], e = m.esc, t = T(), FIM = t.fim, base = '<p>O baralho não tem 8, 9 nem 10. A força das cartas, da maior para a menor, é 3, 2, A, K, J, Q, 7, 6, 5, 4. ', man = g === 'mineiro' ? 'Acima de todas ficam as quatro manilhas fixas: 4 de paus, 7 de copas, ás de espadas e 7 de ouros.</p>' : 'A carta virada na mesa escolhe a manilha: é a carta seguinte à vira, e ganha de todas. Entre manilhas, vale paus, copas, espadas e ouros.</p>';
     x.dialog(`<h2>${m.n}</h2>` + (m.truco ? `<p>Cada pessoa recebe três cartas. Quem ganhar duas das três rodadas leva a mão, que vale ${pl(e[0], 'ponto')}. Vence quem chegar primeiro a ${FIM}.</p>${base}${man}<p>Na sua vez, você pode pedir <b>truco</b> e subir o valor para ${e[1]}. O outro lado corre, aceita ou aumenta para ${e[2]}, ${e[3]} e ${e[4]}. Quem corre entrega o valor que já estava valendo.</p><p>Se a primeira rodada empatar, quem ganhar a segunda leva. Se empatar depois, vale quem ganhou a primeira.</p>${t.cob ? '<p>Da segunda rodada em diante dá para jogar uma carta <b>virada</b>, que não ganha de ninguém.</p>' : ''}<p>Com ${FIM - e[0]} pontos, a dupla olha as cartas e decide se joga valendo ${e[1]} ou se corre. Com os dois lados em ${FIM - e[0]}, é mão de ferro: todo mundo joga sem ver as cartas.</p>`
-      : `<p>Antes de jogar, cada pessoa diz quantas vazas vai fazer. A cada vaza, todos jogam uma carta e a mais forte leva.</p><p>O palpite é marcado com tampinhas. Errou, para mais ou para menos? Bebe uma dose por vaza de diferença. Cada pessoa tem ${t.max} doses na mesa: quem beber todas <b>capota</b>, e a última pessoa sentada vence.</p><p>As rodadas começam com 1 carta, sobem até 5 e descem de novo. Quem fala por último não pode fechar a conta: a soma dos palpites nunca é igual ao número de cartas.</p>${base}${man}<p>Se as cartas mais fortes empatarem, a vaza <b>melou</b> e ninguém leva.</p>`));
+      : `<p>Antes de jogar, cada pessoa diz quantas vazas vai fazer. A cada vaza, todos jogam uma carta e a mais forte leva.</p><p>O palpite é marcado com tampinhas. Errou, para mais ou para menos? Bebe uma dose por vaza de diferença. Cada pessoa tem ${t.max} doses na mesa: quem beber todas <b>capota</b>, e a última pessoa sentada vence.</p><p>As rodadas começam com 1 carta, sobem até 5 e descem de novo. Quem fala por último não pode fechar a conta: a soma dos palpites nunca é igual ao número de cartas.</p>${base}${man}<p>Se as cartas mais fortes empatarem, a vaza <b>melou</b> e ninguém leva.</p>` + (t.esp ? `<h2>Cartas especiais</h2><p>Cada pessoa recebe uma por rodada, em segredo. Use na sua vez, antes de jogar a carta. A estrela mostra quem ainda não usou.</p><ol class="rank">${ESP.slice(1).map(e => `<li><span>${e.n}</span><small>${e.d}</small></li>`).join('')}</ol>` : '')));
   }
   return { draw: desenha, hand, loop, capota, pinga, newHand, play, askMe, forca, ajuda, toca: k => x.G().jogar?.(k) };
 }
