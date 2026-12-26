@@ -123,3 +123,36 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
 .plate,.fala,#aviso{background:#f6ead0;color:#2a1610;border-radius:4px;box-shadow:2px 3px 0 rgba(42,16,6,.75)}.plate span{color:#a3271a}.tag.vez .plate{background:var(--y)}.tag.fora .plate{background:#b9a98a;color:#5b4a38}.tag.fora .plate span{color:#5b4a38}
 #topo button,#lado button,#acoes button,#mesa #bReage,#reacoes{background:#3a1c0e;box-shadow:0 3px 0 #1c0b04}#acoes button{border-radius:6px}#acoes .no{background:var(--r)}#eu img{background:#6b3a1c;border-radius:8px}
 :root{--g:#34180c;--g2:#5b2f18}#painel{background:rgba(52,24,12,.996)}#topo button.txt,.ic{background:#3a1c0e}
+
+/* escolha do jogo */
+#jogos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 14px}
+#jogos button{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:center;align-content:start;text-align:left;background:var(--g2);padding:10px;border-radius:6px}
+#jogos b{font:400 20px/1.05 Shrikhand,Georgia,serif}#jogos small{grid-column:1/-1;font-weight:500;font-size:14px;line-height:1.25;margin-top:6px}
+#jogos .card{width:34px;height:44px;border-radius:5px;box-shadow:none}#jogos .card b{font:800 18px/1 "Baloo 2",sans-serif;left:4px;top:3px}#jogos .card i{left:auto;right:4px;top:auto;bottom:3px;font-size:19px}#jogos .card em{display:none}
+#jogos [aria-checked=true]{background:var(--y);color:var(--ink)}
+/* placar e cartas do truco e do capote */
+#tento{position:fixed;left:10px;top:62px;background:#f6ead0;color:#2a1610;border-radius:4px;box-shadow:2px 3px 0 rgba(42,16,6,.75);padding:5px 12px;font-weight:800;font-size:17px;line-height:1.2;display:grid;grid-template-columns:auto auto auto;gap:0 10px;align-items:center}
+#tento b{font-size:24px;color:#a3271a;font-variant-numeric:tabular-nums}#tento small{grid-column:1/-1;font-weight:700;font-size:14px}
+.rod{display:flex;gap:4px;grid-column:3;grid-row:1/3}.rod i{width:15px;height:15px;border-radius:50%;border:2px solid #2a1610;background:none}.rod .nos{background:#2f8f4e}.rod .eles{background:#c62d22}.rod .emp{background:repeating-linear-gradient(45deg,#2a1610 0 2px,transparent 2px 5px)}
+#cartas.joga .card{cursor:pointer}#cartas.joga .card:hover{translate:0 -8px}#cartas .manilha{outline:4px solid var(--y)}#cartas .card.bk{background:var(--r);box-shadow:inset 0 0 0 5px #fffdf4,0 3px 8px rgba(0,0,0,.45)}
+#cartas[data-n="1"] .card{transform:none}#cartas[data-n="3"] .card:nth-child(2){transform:translateY(-4px)}#cartas[data-n="3"] .card:nth-child(3){transform:rotate(5deg);margin-left:-14px}
+#cartas[data-n="4"] .card,#cartas[data-n="5"] .card{transform:none;margin-left:-30px}#cartas[data-n="4"] .card:first-child,#cartas[data-n="5"] .card:first-child{margin-left:0}
+#acoes .dica{align-self:center;flex:0 1 auto;font-weight:700}#acoes .on{background:var(--c);color:var(--ink)}
+#acoes .pal{flex:1 1 0;max-width:90px;font-size:22px}
+[data-modo=vaza] #aviso{top:132px}
+@media(max-width:620px){#jogos{grid-template-columns:repeat(2,minmax(0,1fr))}#jogos b{font-size:18px}#jogos small{font-size:13px}#cartas[data-n="3"],#cartas[data-n="4"],#cartas[data-n="5"]{min-width:0}#cartas:not([data-n="2"]) .card{width:66px;height:98px}#cartas:not([data-n="2"]) .card b{font-size:27px;left:6px;top:5px}#cartas:not([data-n="2"]) .card i{font-size:21px;left:6px;top:32px}#cartas:not([data-n="2"]) .card em{font-size:32px;bottom:18px}#cartas[data-n="4"] .card+.card{margin-left:-28px}#cartas[data-n="5"] .card+.card{margin-left:-34px}#tento{font-size:15px;padding:4px 9px}#tento b{font-size:20px}}
+@media(max-height:560px) and (min-width:621px){#jogos small{display:none}#tento{top:58px;font-size:14px;padding:3px 9px}#tento b{font-size:18px}[data-modo=vaza] #aviso{top:8px}}
+#naMesa{display:none}
+@media(max-width:620px),(max-height:560px){
+ #naMesa:not([hidden]){display:flex;gap:4px;position:absolute;left:10px;right:66px;bottom:calc(100% + 26px);justify-content:center;pointer-events:none}
+ .jg1{flex:0 1 48px;text-align:center;font-size:12px;font-weight:700;line-height:1.1;text-shadow:0 1px 3px #000,0 0 6px #000;transition:opacity .2s}.jg1>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
+ .jg1 .card{text-shadow:none;display:block;width:100%;max-width:48px;height:62px;margin:auto;border-radius:6px}.jg1 .card b{font-size:23px;left:5px;top:4px}.jg1 .card i{font-size:25px;left:auto;right:5px;top:auto;bottom:4px}.jg1 .card em{display:none}.jg1 .card.bk{background:var(--r);box-shadow:inset 0 0 0 4px #fffdf4}
+ .jg1.vira{margin-right:6px}.jg1.vira .card{outline:3px solid var(--y)}.jg1.perde{opacity:.45}
+}
+@media(max-height:560px) and (min-width:621px){#naMesa:not([hidden]){left:12px;right:auto;bottom:calc(100% - 6px)}.jg1{flex-basis:40px}.jg1 .card{height:52px}}
+@media(min-width:621px) and (min-height:561px){
+ #naMesa.cheia:not([hidden]){display:flex;gap:6px;position:fixed;top:46px;left:50%;transform:translateX(-50%);pointer-events:none;padding:6px 8px 4px;border-radius:10px;background:#2a120bd9}
+ #naMesa.cheia .jg1{flex:0 0 46px;text-align:center;font-size:12px;font-weight:700;line-height:1.1}#naMesa.cheia .jg1>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
+ #naMesa.cheia .card{text-shadow:none;display:block;width:46px;height:60px;border-radius:6px}#naMesa.cheia .card b{font-size:23px;left:5px;top:4px}#naMesa.cheia .card i{font-size:24px;left:auto;right:5px;top:auto;bottom:4px}#naMesa.cheia .card em{display:none}
+ #naMesa.cheia .vira{margin-right:6px}#naMesa.cheia .vira .card{outline:3px solid var(--y)}#naMesa.cheia .perde{opacity:.45}
+}

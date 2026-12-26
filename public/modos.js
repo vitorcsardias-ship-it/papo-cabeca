@@ -1,0 +1,169 @@
+// Fluxo do truco e do capote na tela. As regras ficam em vazas.js; a mesa, o squad e o menu, em main.js.
+import { MODES, FIM, pensa, cartasNaMao, manilha } from './vazas.js';
+import { VAL, SUIT } from './poker.js';
+const GRITO = ['', 'Truco!', 'Seis!', 'Nove!', 'Doze!'], JOGO = ['play', 'ask', 'onze', 'bid'];
+const nomeC = c => VAL[c >> 2] + SUIT[c & 3], pl = (n, s) => `${n} ${s}${n === 1 ? '' : 's'}`;
+
+export function rodadas(x) {
+  const { $, btn, line, talk, say, draw, wait, guard, pick, D, send, nameOf, ui, snd, BY, ONLINE } = x, sc = () => x.sc();
+  const T = () => x.G().t, tr = () => !!MODES[x.G().mode].truco, meu = i => i % 2 === 0; // lugar 0 sou eu; no truco os pares são a minha dupla
+  const grito = (t, k) => GRITO[k ?? t.ask], quem = i => i ? nameOf(i) : 'Você';
+
+  function desenha() {
+    const G = x.G(), t = G.t, vez = G.live && JOGO.includes(t.phase) ? t.turn : -1, dupla = t.p.length === 4;
+    x.tags().forEach((e, i) => {
+      const p = t.p[i + 1], d = e.plate.firstChild; e.plate.hidden = !G.in[i + 1]; d.innerHTML = '<div class="plate"><b></b><span></span></div>'; d.querySelector('b').textContent = nameOf(i + 1);
+      d.querySelector('span').textContent = tr() ? (dupla && meu(i + 1) ? 'Sua dupla' : 'Contra você') : `${pl(p.stack, 'vida')}${p.bid != null && G.live ? `, ${p.made} de ${p.bid}` : ''}`;
+      e.plate.classList.toggle('vez', vez === i + 1); e.plate.classList.toggle('fora', !tr() && p.fold && G.live); e.bet.firstChild.replaceChildren();
+      if (G.open[i + 1]) d.insertAdjacentHTML('beforeend', '<div class="mini">' + G.open[i + 1].map(c => x.cardEl(c)).join('') + '</div>');
+    });
+    const me = t.p[0], mine = vez === 0 && G.input, cego = t.ferro; x.tags().me.bet.firstChild.replaceChildren();
+    const man = t.vira == null ? '' : `Manilha ${VAL[manilha(t.vira)]}`;
+    x.pot().firstChild.replaceChildren(...(G.live ? [line('bet pote', tr() ? (t.ask ? `Vale ${t.val}, pediram ${t.esc[t.ask]}` : `Vale ${t.val}`) + (man && `. ${man}`) : man)] : []));
+    $('euFichas').textContent = tr() ? pl(me.stack, 'ponto') : pl(me.stack, 'vida');
+    const c = $('cartas'); c.dataset.n = me.cards.length > 2 ? me.cards.length : me.cards.length === 1 ? 1 : 2; c.classList.toggle('fold', !tr() && me.fold); c.classList.toggle('joga', mine && t.phase === 'play');
+    c.innerHTML = me.cards.map(k => x.cardEl(cego ? null : k, 'button')).join(''); [...c.children].forEach((b, k) => { b.disabled = !(mine && t.phase === 'play'); b.style.opacity = 1; if (cego) b.setAttribute('aria-label', `Carta ${k + 1}, fechada`); else if (t.pw(me.cards[k]) >= 20) { b.classList.add('manilha'); b.setAttribute('aria-label', b.getAttribute('aria-label') + ', manilha'); } });
+    $('mao').textContent = !G.in[0] ? 'Você está sem vidas. Agora é só assistir.' : !G.live ? $('mao').textContent : cego ? 'Mão de ferro: ninguém vê as próprias cartas.' : t.phase === 'onze' ? '' : tr() ? '' : me.bid == null ? '' : `Você pediu ${me.bid} e fez ${me.made}.`;
+    // no celular e em mesa cheia, as cartas jogadas aparecem grandes aqui
+    const v = $('naMesa'), tb = G.fim?.tb || t.tb, um = (c, s, k = '') => { const e = line('jg1 ' + k, ''); e.innerHTML = x.cardEl(c, 'span'); e.append(line('', s)); return e; }; v.hidden = !G.live || (!tb.length && t.vira == null); v.classList.toggle('cheia', t.p.length > 4);
+    v.replaceChildren(...(t.vira == null ? [] : [um(t.vira, 'Vira', 'vira')]), ...tb.map(y => um(y.h ? null : y.c, quem(y.i), G.fim && y.i !== G.fim.w ? 'perde' : '')));
+    const o = $('tento'); if (tr()) {
+      o.innerHTML = '<span>Nós</span><b></b><div class="rod"></div><span>Eles</span><b></b>'; const [a, b] = o.querySelectorAll('b'); a.textContent = me.stack; b.textContent = t.p[1].stack;
+      o.querySelector('.rod').innerHTML = [0, 1, 2].map(k => `<i class="${t.tricks[k] == null ? '' : t.tricks[k] < 0 ? 'emp' : t.tricks[k] ? 'eles' : 'nos'}"></i>`).join('');
+      o.setAttribute('aria-label', `Nós ${me.stack}, eles ${t.p[1].stack}`);
+    } else { o.textContent = !G.live ? `Rodada ${G.hand}` : `${pl(t.k, 'carta')} na mão, ${t.sum === 1 ? 'pedida' : 'pedidas'} ${t.sum}`; }
+    if (!G.deadline) $('info').textContent = `${MODES[G.mode].n}, ${tr() ? 'mão' : 'rodada'} ${G.hand}`;
+    $('bMut').hidden = true; $('bPapo').disabled = G.taunted || (!ONLINE() && (!G.live || !G.in[0]));
+  }
+
+  // ---------- a mão ----------
+  async function hand() {
+    const G = x.G(), t = G.t, st = t.p.map(p => p.stack); G.hand++; G.fim = null; x.fresh(); t.hum = t.p.map((_, i) => !i || !!G.who[i]);
+    const k = tr() ? 3 : cartasNaMao(G.hand); t.start(G.d0, null, k); G.d0 = undefined; t.dealt = t.p.map(p => p.cards.slice());
+    if (G.role === 'host') {
+      const pub = x.pub(), cs = await guard(Promise.all(t.p.map((p, i) => G.who[i] && p.cards.length ? x.seal(G.who[i].pub, p.cards) : 0)));
+      G.log = { k: G.gid + '.' + G.hand, hd: { g: G.mode, v: t.vira, n: k, h: G.hand, d: t.dealer, sb: 5, st, m: G.m, mut: false, cs, ids: G.ids, nm: G.nm, w: x.whoList(), pub, tt: G.turn }, ev: [] }; x.publish();
+      G.extra.splice(0).forEach(([i, s]) => x.speak(i, s));
+    }
+    await begin(t.p[0].cards);
+    while (t.phase !== 'end') {
+      if (t.phase === 'trick') { send(['f']); await fecha(); continue; }
+      const i = t.turn; x.onTurn(); if (!i) await mine(); else if (G.who[i] && !x.gone(i)) await human(i); else await bot(i);
+    }
+    send(['e', G.tells.map(y => [y.i, y.bluff ? 1 : 0])]); await end();
+  }
+  async function begin(cards) {
+    const G = x.G(), t = G.t, n = t.p.length; G.live = true; sc().S.K = t.k; G.ids.forEach((_, i) => i && sc().set(i - 1, { fold: 0, mood: 0 })); t.p[0].cards = []; draw();
+    if (tr() && t.quente) say(t.ferro ? 'Mão de ferro! Todo mundo joga no escuro.' : `${meu(t.turn) ? 'Vocês estão' : 'Eles estão'} a uma mão de fechar`.replace('Vocês estão', n === 2 ? 'Você está' : 'Vocês estão').replace('Eles estão', n === 2 ? `${nameOf(1)} está` : 'Eles estão'), 2600);
+    await guard(sc().dealer(t.dealer - 1)); if (t.vira != null) { snd.fx('card'); await guard(sc().vira(t.vira, D(380))); }
+    let pronto = false; // animação atrasada não pode mexer na mão depois de distribuída
+    for (let k = 0; k < t.k; k++) for (let j = 1; j <= n; j++) { const i = (t.dealer + j) % n; if (t.p[i].fold) continue; snd.fx('card'); const p = sc().dealTo(i - 1, k, D(260)); await wait(t.k * n > 12 ? 55 : 95); if (!i) guard(p).then(() => { if (pronto) return; t.p[0].cards = cards.slice(0, k + 1); draw(); }).catch(() => {}); }
+    await wait(320); pronto = true; t.p[0].cards = cards.slice(); draw();
+  }
+  const mao = () => { const t = T(); return t.tricks.length; };
+  // aplica a jogada na mesa e mostra
+  function apply(d, fala) {
+    const G = x.G(), t = G.t, i = t.turn, s = i - 1, r = t.act(d.type, d.c, d.h); G.n++; G.deadline = 0; send(['v', i, r.type, r.c ?? -1, r.h ? 1 : 0]);
+    if (r.type === 'play') { snd.fx('card'); sc().joga(s, r.c, r.h, D(340)); if (r.h && i) say(`${nameOf(i)} jogou carta virada`, 1700); }
+    else if (r.type === 'bid') { snd.fx('knock'); sc().act(s, 'batuca', .5); talk(i, r.c ? `Faço ${r.c}.` : 'Não faço nenhuma.'); say(`${quem(i)}: ${pl(r.c, 'vaza')}`, 1600); }
+    else if (r.type === 'raise') { snd.fx('trick'); sc().act(s, 'festa', 1.1); talk(i, grito(t)); say(`${quem(i)} pediu ${grito(t).slice(0, -1).toLowerCase()}. Vale ${r.val}!`, 2600); }
+    else if (r.type === 'yes') { snd.fx('caps'); sc().act(s, 'mesa', .7); talk(i, fala || pick(['Desce!', 'Cai dentro!', 'Tô dentro!'])); say(`${quem(i)} aceitou. Agora vale ${r.val}`, 2000); }
+    else { snd.fx('fold'); sc().set(s, { fold: 1 }); talk(i, fala || 'Corri.'); say(`${quem(i)} correu`, 1900); }
+    draw(); return r;
+  }
+  const pausa = r => wait(r.type === 'play' ? 520 : r.type === 'bid' ? 650 : 1150);
+  async function fecha() {
+    const G = x.G(), t = G.t, n = mao() + 1; G.deadline = 0; const tb = t.tb, w = t.close(); G.fim = { tb, w }; sc().leva(w < 0 ? null : w - 1); snd.fx(w < 0 ? 'fold' : 'knock'); draw();
+    say(w < 0 ? (tr() ? `${n}ª rodada empatou` : 'Melou! Ninguém leva a vaza') : tr() ? `${n}ª rodada: ${t.p.length === 2 ? (w ? nameOf(w) : 'sua') : meu(w) ? 'nossa' : 'deles'}` : `${w ? nameOf(w) + ' leva' : 'Você leva'} a vaza`, 1700);
+    if (w > 0) sc().set(w - 1, { mood: -1 }); await wait(1150); await guard(sc().recolhe(w < 0 ? null : w - 1, D(330))); G.fim = null; draw(); await wait(120);
+  }
+  async function bot(i) {
+    const G = x.G(), t = G.t, p = BY[t.p[i].id]; await wait(420 + Math.random() * 480); const d = pensa(t, i, p, { heat: G.heat[i] || 0 });
+    if (d.type === 'raise' && Math.random() < (d.bluff ? .8 : .14)) { x.tique(i); send(['t', i]); G.tells.push({ i, bluff: d.bluff }); await wait(1400); }
+    await pausa(apply(d, d.type === 'no' ? pick(p.fold) : d.type === 'yes' && Math.random() < .6 ? pick(p.call) : ''));
+  }
+
+  // ---------- minha vez ----------
+  function openInput(done) {
+    const G = x.G(), t = G.t; G.input = true; G.virada = false; snd.fx('turn'); const go = a => { x.shut(); draw(); done(a); }, l = tr() ? t.legal(0) : {};
+    G.jogar = k => { const c = t.p[0].cards[k]; if (c != null && t.phase === 'play') go({ type: 'play', c, h: G.virada && l.hide }); };
+    if (ONLINE()) G.clock = setTimeout(() => go(sozinho(t, 0)), G.turn * 1000);
+    const sobe = l.raise ? btn(`${grito(t, t.esc.indexOf(l.raise))} (${l.raise})`, () => go({ type: 'raise' }), t.phase === 'ask' ? '' : 'sim') : null, a = [];
+    if (t.phase === 'bid') { const ok = t.bids(); a.push(line('dica', 'Quantas vazas você faz?')); for (let n = 0; n <= t.k; n++) { const b = btn(n, () => go({ type: 'bid', c: n }), 'pal sim'); b.disabled = !ok.includes(n); b.setAttribute('aria-label', pl(n, 'vaza')); a.push(b); } if (ok.length <= t.k) say(`Você fala por último: não pode pedir ${t.k - t.sum}`, 3500); }
+    else if (t.phase === 'ask') { a.push(btn('Correr', () => go({ type: 'no' }), 'no'), btn(`Aceitar (${t.esc[t.ask]})`, () => go({ type: 'yes' }), 'sim')); if (sobe) a.push(sobe); }
+    else if (t.phase === 'onze') { a.push(btn(`Correr (eles ganham ${t.esc[0]})`, () => go({ type: 'no' }), 'no'), btn(`Jogar valendo ${t.esc[1]}`, () => go({ type: 'yes' }), 'sim')); }
+    else {
+      a.push(line('dica', 'Toque numa carta')); if (sobe) a.push(sobe);
+      if (l.hide) { const b = btn('Jogar virada', () => { G.virada = !G.virada; b.classList.toggle('on', G.virada); b.setAttribute('aria-pressed', G.virada); b.textContent = G.virada ? 'Virada: escolha' : 'Jogar virada'; }); b.setAttribute('aria-pressed', false); a.push(b); }
+    }
+    draw(); $('acoes').replaceChildren(...a); ui();
+  }
+  // acabou o tempo: joga a carta mais fraca, corre do truco, pede o palpite mais baixo possível
+  const sozinho = (t, i) => t.phase === 'bid' ? { type: 'bid', c: t.bids()[0] } : t.phase === 'play' ? { type: 'play', c: t.p[i].cards.reduce((a, b) => t.pw(b) < t.pw(a) ? b : a) } : { type: 'no' };
+  async function mine() { const r = apply(await guard(new Promise(openInput))); ui(); await pausa(r); }
+  const vale = (t, i, a) => t.phase === 'play' ? (a.type === 'play' ? t.p[i].cards.includes(a.c) : a.type === 'raise' && tr() && !!t.legal(i).raise) : t.phase === 'bid' ? a.type === 'bid' && t.bids().includes(a.c) : t.phase === 'ask' ? ['yes', 'no'].includes(a.type) || (a.type === 'raise' && !!t.legal(i).raise) : ['yes', 'no'].includes(a.type);
+  async function human(i) {
+    const G = x.G(), t = G.t, until = Date.now() + G.turn * 1000 + 2500; let away = 0;
+    for (;;) {
+      await guard(new Promise(r => setTimeout(r, 120))); const p = x.pres(i);
+      if (!p) { if ((away += 120) > 9000) { say(`${nameOf(i)} caiu. O computador assume até voltar.`, 2600); return bot(i); } continue; } away = 0;
+      const a = p.act; if (a && a.k === G.log.k && a.n === G.n) { const d = { type: a.t, c: a.c, h: !!a.h }; if (vale(t, i, d)) return pausa(apply(d)); }
+      if (Date.now() > until) return pausa(apply(sozinho(t, i)));
+    }
+  }
+
+  // ---------- fim da mão ----------
+  async function end() {
+    const G = x.G(), t = G.t; G.deadline = 0; sc().lookAt(-1); const n = t.p.length, r = t.finish();
+    G.tells.forEach(({ i, bluff }) => { const k = G.notes[t.p[i].id] ??= { v: 0, b: 0, s: 0 }; k.v++; if (t.tricks.length > 1) { k.s++; if (bluff) k.b++; } });
+    let ganhei, s;
+    if (tr()) { ganhei = r.win === 0; s = r.win < 0 ? 'Tudo empatado, ninguém pontua' : `${ganhei ? (n === 2 ? 'Você levou' : 'Nossa dupla levou') : n === 2 ? `${nameOf(1)} levou` : 'Eles levaram'} ${pl(r.pts, 'ponto')}`; if (r.win >= 0) for (let i = 1; i < n; i++) if (i % 2 === r.win) { sc().act(i - 1, 'festa', 1.7); if (!G.who[i] && (i === 1 || i === 2)) talk(i, pick(BY[t.p[i].id].win), 2800); } else sc().act(i - 1, 'triste', 1.7); }
+    else { const err = Object.entries(r.lost).filter(e => e[1]).map(e => +e[0]); ganhei = r.lost[0] === 0; s = !err.length ? 'Todo mundo acertou o palpite!' : 'Erraram: ' + err.map(i => `${quem(i)} (menos ${r.lost[i]})`).join(', '); Object.keys(r.lost).map(Number).forEach(i => i && sc().act(i - 1, r.lost[i] ? 'triste' : 'festa', 1.6)); }
+    say(s); snd.fx(ganhei ? 'win' : 'caps'); G.live = false; t.p[0].cards = []; draw(); $('mao').textContent = tr() || !G.in[0] || r.lost[0] == null ? '' : r.lost[0] ? `Você errou por ${r.lost[0]}.` : 'Você acertou em cheio.'; x.keep();
+    if (ONLINE()) { $('acoes').replaceChildren(line('dica', tr() ? 'A próxima mão já vem' : 'A próxima rodada já vem')); ui(); if (G.role === 'host') await wait(3400); return; }
+    await guard(new Promise(res => { $('acoes').replaceChildren(btn(acabou(t) ? 'Continuar' : tr() ? 'Próxima mão' : 'Próxima rodada', res, 'sim')); ui(); })); $('acoes').replaceChildren(); say('');
+  }
+  const acabou = t => tr() ? t.p.some(p => p.stack >= FIM) : !t.p[0].stack || t.p.filter(p => p.stack > 0).length < 2;
+  // 12 a 0 no truco é capote
+  const placar = t => { const a = t.p[0].stack, b = t.p[1].stack, zero = !Math.min(a, b); return { a, b, zero }; };
+  async function loop() {
+    for (;;) {
+      const G = x.G(), t = G.t; if (!acabou(t)) { x.keep(); await hand(); }
+      if (!tr()) for (let i = 1; i < t.p.length; i++) if (G.in[i] && !t.p[i].stack) await x.leaveSeat(i);
+      if (!acabou(t)) continue;
+      const win = tr() ? t.p[0].stack >= FIM : t.p[0].stack > 0, { a, b, zero } = placar(t); x.rec[win ? 'v' : 'd']++; x.save('rec', x.rec); x.save('game', null); snd.fx(win ? 'win' : 'lose');
+      const dupla = t.p.length === 4, [h, p] = tr() ? [win ? (zero ? 'Capote!' : 'Ganhou o truco!') : zero ? 'Levou capote' : 'Perdeu essa', `${win ? (dupla ? 'Sua dupla fechou' : 'Você fechou') : dupla ? 'Eles fecharam' : `${nameOf(1)} fechou`} em ${Math.max(a, b)} a ${Math.min(a, b)}.`] : win ? ['Sobrou só você!', `Você venceu o capote em ${pl(G.hand, 'rodada')}, com ${pl(t.p[0].stack, 'vida')}.`] : ['Acabaram suas vidas', `Você caiu na rodada ${G.hand}.`];
+      if (await x.ask(h, p, 'Jogar de novo', 'Voltar ao menu')) x.newGame(); else x.menu(); return;
+    }
+  }
+  async function champion(i) {
+    const t = T(), win = tr() ? meu(i) : !i; snd.fx(win ? 'win' : 'lose'); t.p.forEach((_, k) => { if (k && (tr() ? k % 2 === i % 2 : k === i)) sc().act(k - 1, 'festa', 4); }); if (win) { x.rec.v++; x.save('rec', x.rec); } $('acoes').replaceChildren(); const { a, b, zero } = placar(t);
+    say(tr() ? `${zero ? 'Capote! ' : ''}${win ? (t.p.length === 2 ? 'Você venceu' : 'Sua dupla venceu') : t.p.length === 2 ? `${nameOf(1)} venceu` : 'Eles venceram'} por ${Math.max(a, b)} a ${Math.min(a, b)}!` : win ? 'Você venceu o capote!' : `${nameOf(i)} venceu o capote!`); await wait(6000);
+  }
+
+  // ---------- quem acompanha a mesa online ----------
+  async function newHand(h, st) {
+    const G = x.G(), t = G.t; G.fim = null; x.fresh(); t.hum = t.p.map((_, i) => !!h.w[x.back(i)]); t.start(x.loc(h.d | 0), { vira: h.v == null ? null : h.v % 52 }, Math.min(5, h.n | 0));
+    const c = t.p[0].fold ? [] : (await guard(x.open(h.pub, h.cs[G.rot])) || []).map(k => k % 52); t.p[0].cards = c; await begin(c); if (JOGO.includes(t.phase)) x.onTurn();
+  }
+  async function play(e) {
+    const G = x.G(), t = G.t;
+    if (e[0] === 'v') { const i = x.loc(e[1] | 0); if (!i) x.shut(); if (!JOGO.includes(t.phase) || t.turn !== i) return; const r = apply({ type: String(e[2]), c: e[3] | 0, h: !!e[4] }); ui(); await pausa(r); if (JOGO.includes(t.phase)) x.onTurn(); }
+    else if (e[0] === 'f') { if (t.phase === 'trick') { await fecha(); if (JOGO.includes(t.phase)) x.onTurn(); } }
+    else if (e[0] === 'e') { x.shut(); G.tells = e[1].map(([j, b]) => ({ i: x.loc(j), bluff: !!b })); if (t.phase === 'end') await end(); }
+  }
+  function askMe() { const G = x.G(); G.asked = G.n; const n = G.n; openInput(a => { x.room().presence({ act: { k: G.key, n, t: a.type, c: a.c ?? -1, h: a.h ? 1 : 0 } }).catch(() => {}); $('acoes').replaceChildren(line('dica', 'Jogada enviada')); }); }
+
+  // ---------- regras ----------
+  const cd = s => s.split(' ').map(k => VAL.indexOf(k.slice(0, -1)) * 4 + 'cdhs'.indexOf(k.slice(-1))), mini = s => `<div class="mini">${cd(s).map(c => x.cardEl(c)).join('')}</div>`;
+  function forca() {
+    const G = x.G(), v = G.t.vira, fixa = G.mode === 'mineiro', r = v == null ? null : VAL[manilha(v)], li = (a, b) => `<li><span>${a}</span>${b}</li>`;
+    x.dialog('<h2>Quem ganha de quem</h2><p>Da mais forte para a mais fraca. Fora as manilhas, o naipe não conta: cartas iguais empatam.</p><ol class="rank">' + (fixa ? li('Zap', mini('4c')) + li('Sete de copas', mini('7h')) + li('Espadilha', mini('As')) + li('Sete de ouros', mini('7d')) : (r ? li('Manilhas desta mão', mini(['c', 'h', 's', 'd'].map(s => r + s).join(' '))) : '') + li('Como sai a manilha', '<small>É a carta logo acima da vira</small>')) + li('As outras', '<b>3, 2, A, K, J, Q, 7, 6, 5, 4</b>') + '</ol>');
+  }
+  function ajuda(g) {
+    const m = MODES[g], e = m.esc, base = '<p>O baralho não tem 8, 9 nem 10. A força das cartas, da maior para a menor, é 3, 2, A, K, J, Q, 7, 6, 5, 4. ', man = g === 'mineiro' ? 'Acima de todas ficam as quatro manilhas fixas: 4 de paus, 7 de copas, ás de espadas e 7 de ouros.</p>' : 'A carta virada na mesa escolhe a manilha: é a carta seguinte à vira, e ganha de todas. Entre manilhas, vale paus, copas, espadas e ouros.</p>';
+    x.dialog(`<h2>${m.n}</h2>` + (m.truco ? `<p>Cada pessoa recebe três cartas. Quem ganhar duas das três rodadas leva a mão, que vale ${pl(e[0], 'ponto')}. Vence quem chegar primeiro a ${FIM}.</p>${base}${man}<p>Na sua vez, você pode pedir <b>truco</b> e subir o valor para ${e[1]}. O outro lado corre, aceita ou aumenta para ${e[2]}, ${e[3]} e ${e[4]}. Quem corre entrega o valor que já estava valendo.</p><p>Se a primeira rodada empatar, quem ganhar a segunda leva. Se empatar depois, vale quem ganhou a primeira.</p><p>Da segunda rodada em diante dá para jogar uma carta <b>virada</b>, que não ganha de ninguém.</p><p>Com ${FIM - e[0]} pontos, a dupla olha as cartas e decide se joga valendo ${e[1]} ou se corre. Com os dois lados em ${FIM - e[0]}, é mão de ferro: todo mundo joga sem ver as cartas.</p>`
+      : `<p>Antes de jogar, cada pessoa diz quantas vazas vai fazer. A cada vaza, todos jogam uma carta e a mais forte leva.</p><p>Errou o palpite, para mais ou para menos? Perde uma vida por vaza de diferença. Quem fica sem vida sai, e o último na mesa vence.</p><p>As rodadas começam com 1 carta, sobem até 5 e descem de novo. Quem fala por último não pode fechar a conta: a soma dos palpites nunca é igual ao número de cartas.</p>${base}${man}<p>Se as cartas mais fortes empatarem, a vaza <b>melou</b> e ninguém leva.</p>`));
+  }
+  return { draw: desenha, hand, loop, champion, newHand, play, askMe, forca, ajuda, toca: k => x.G().jogar?.(k) };
+}
