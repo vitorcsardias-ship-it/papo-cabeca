@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id), pick = a => a[Math.random() * a.len
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('papo.' + k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { v == null ? localStorage.removeItem('papo.' + k) : localStorage.setItem('papo.' + k, JSON.stringify(v)); } catch { /* sem armazenamento */ } };
 const START = 500, SBS = [5, 10, 15, 25, 40, 60, 100, 150, 250, 400], EVERY = 6;
-const opt = Object.assign({ me: 'vitor', n: 4, mut: true, bots: true, nome: '', fx: true, music: true, fast: false }, load('opt', {}));
+const opt = Object.assign({ me: 'vitor', n: 4, mut: true, bots: true, turn: 20, nome: '', fx: true, music: true, fast: false }, load('opt', {}));
 const rec = Object.assign({ v: 0, d: 0 }, load('rec', {}));
 let sc, img = {}, G = null, run = 0, skip = false;
 const cardEl = (c, tag = 'div') => c == null ? `<${tag} class="card bk"></${tag}>` : `<${tag} class="card ${(c & 3) % 3 ? 'v' : ''}" aria-label="${VAL[c >> 2]} ${SUIT[c & 3]}"><b>${VAL[c >> 2]}</b><i>${SUIT[c & 3]}</i><em>${SUIT[c & 3]}</em></${tag}>`;
@@ -47,7 +47,7 @@ function draw() {
   potTag.firstChild.replaceChildren(...(G.live && G.pot ? [line('bet pote', 'Pote ' + G.pot)] : []));
   $('euFichas').textContent = me.allin && G.live ? 'Tudo na mesa' : me.stack;
   $('cartas').innerHTML = me.cards.map(c => cardEl(c, 'button')).join(''); $('cartas').classList.toggle('fold', me.fold);
-  $('mao').textContent = !me.cards.length ? '' : me.fold ? 'Você correu desta mão.' : handName(score([...me.cards, ...t.board])) + (G.nextCard != null ? `. Próxima na mesa: ${VAL[G.nextCard >> 2]}${SUIT[G.nextCard & 3]}` : '');
+  $('mao').textContent = !G.in[0] ? 'Suas tampinhas acabaram. Agora é só assistir.' + (G.role === 'host' ? ' Se você sair, a mesa fecha.' : '') : !me.cards.length ? '' : me.fold ? 'Você correu desta mão.' : handName(score([...me.cards, ...t.board])) + (G.nextCard != null ? `. Próxima na mesa: ${VAL[G.nextCard >> 2]}${SUIT[G.nextCard & 3]}` : '');
   if (!G.deadline) $('info').textContent = `Mão ${G.hand}, blinds ${t.sb}/${t.bb}`;
   const my = G.live && t.phase === 'bet' && t.turn === 0 && G.input;
   $('bMut').hidden = !G.mut; $('bMut').textContent = `Mutreta (${G.m[0]})`; $('bMut').disabled = !my || G.busy || !G.m[0] || G.used[0]; $('bPapo').disabled = G.taunted || (!ONLINE() && (!G.live || me.fold));
@@ -64,21 +64,22 @@ function tique(i) {
 // ---------- partida ----------
 // role: solo = contra o computador | host = esta aba comanda a mesa online | guest = repete o que a mesa manda
 const nameOf = i => G.nm?.[i] || BY[G.ids[i]].n;
-const TURN = 45, ONLINE = () => G && G.role !== 'solo';
+// segundos por jogada na mesa online; quem abre a mesa escolhe
+const TURNS = [10, 15, 20], turnOk = n => TURNS.includes(n) ? n : 20, ONLINE = () => G && G.role !== 'solo';
 function sit(s) {
   run++; skip = false; const t = new Table(s.ids, START); s.stacks?.forEach((x, i) => t.p[i].stack = x); t.dealer = s.dealer ?? Math.random() * s.ids.length | 0;
-  G = { role: s.role || 'solo', who: s.who || [], nm: s.nm || null, rot: s.rot || 0, ids: s.ids, t, hand: s.hand || 0, mut: s.mut, m: s.m || s.ids.map(() => 1), notes: s.notes || {}, fiado: s.fiado || 0, fi: {}, in: t.p.map(p => p.stack > 0), open: {}, used: {}, live: false, pot: 0, n: 0, pos: 0, extra: [] };
+  G = { turn: turnOk(s.turn), role: s.role || 'solo', who: s.who || [], nm: s.nm || null, rot: s.rot || 0, ids: s.ids, t, hand: s.hand || 0, mut: s.mut, m: s.m || s.ids.map(() => 1), notes: s.notes || {}, in: t.p.map(p => p.stack > 0), open: {}, used: {}, live: false, pot: 0, n: 0, pos: 0, extra: [] };
   if (dlg.open) dlg.close();
   sc.clear(); sc.seat(s.ids.slice(1).map(id => BY[id])); G.in.forEach((x, i) => { if (i && !x) sc.gone(i - 1, true); });
   $('menu').hidden = true; $('topo').hidden = $('mesa').hidden = false; $('euImg').src = img[s.ids[0]]; $('euNome').textContent = nameOf(0); $('acoes').replaceChildren(); buildTags(); ui(); draw();
   ({ solo: loop, host: hostLoop, guest: follow })[G.role]().catch(e => { if (e !== STOP) { console.error(e); say('Deu ruim nesta mão. Abra o menu para sair da mesa.'); } });
 }
-function keep() { if (G.role === 'solo') save('game', { ids: G.ids, stacks: G.t.p.map(p => p.stack), dealer: G.t.dealer, hand: G.hand, mut: G.mut, m: G.m, notes: G.notes, fiado: G.fiado }); }
+function keep() { if (G.role === 'solo') save('game', { ids: G.ids, stacks: G.t.p.map(p => p.stack), dealer: G.t.dealer, hand: G.hand, mut: G.mut, m: G.m, notes: G.notes }); }
 function newGame() {
   const o = PEOPLE.map(p => p.id).filter(i => i !== opt.me).sort(() => Math.random() - .5).slice(0, opt.n);
   save('game', null); sit({ ids: [opt.me, ...o], mut: opt.mut });
 }
-async function leaveSeat(i) { G.in[i] = false; if (!i) return; talk(i, pick(['Fiquei sem tampinha. Fui!', 'Alguém paga meu pastel?', 'Vou pra casa, amanhã tem mais.']), 2200); sc.act(i - 1, 'triste', 2); await wait(1900); await guard(sc.gone(i - 1)); draw(); }
+async function leaveSeat(i) { G.in[i] = false; if (!i) { snd.fx('lose'); G.t.p[0].cards = []; talk(0, 'Fiquei sem tampinha!', 4000); draw(); return; } talk(i, pick(['Fiquei sem tampinha. Fui!', 'Alguém paga meu pastel?', 'Vou pra casa, amanhã tem mais.']), 2200); sc.act(i - 1, 'triste', 2); await wait(1900); await guard(sc.gone(i - 1)); draw(); }
 async function loop() {
   for (;;) {
     keep(); await hand();
@@ -86,12 +87,12 @@ async function loop() {
     for (let i = 1; i < t.p.length; i++) if (G.in[i] && !t.p[i].stack) await leaveSeat(i);
     if (!t.p[0].stack) {
       snd.fx('lose');
-      if (!G.fiado && await ask('Acabaram suas tampinhas', 'A casa abre uma conta no fiado uma única vez: 300 tampinhas para tentar a virada.', 'Pendurar no fiado', 'Ir embora')) { G.fiado = 1; t.p[0].stack = 300; continue; }
-      rec.d++; save('rec', rec); save('game', null); menu(); return;
+      rec.d++; save('rec', rec); save('game', null);
+      if (await ask('Acabaram suas tampinhas', `Você saiu da mesa na mão ${G.hand}. Quem fica sem tampinha não joga mais.`, 'Começar outra partida', 'Voltar ao menu')) newGame(); else menu(); return;
     }
     if (t.p.filter(p => p.stack).length === 1) {
       rec.v++; save('rec', rec); save('game', null); snd.fx('win');
-      const again = await ask('A mesa é sua!', `Você limpou todo mundo em ${G.hand} ${G.hand > 1 ? 'mãos' : 'mão'}${G.fiado ? ' e ainda quitou o fiado' : ' sem dever nada pra ninguém'}. Leva ${t.p[0].stack} tampinhas pra casa.`, 'Jogar de novo', 'Voltar ao menu');
+      const again = await ask('A mesa é sua!', `Você limpou todo mundo em ${G.hand} ${G.hand > 1 ? 'mãos' : 'mão'}. Leva ${t.p[0].stack} tampinhas pra casa.`, 'Jogar de novo', 'Voltar ao menu');
       if (again) newGame(); else menu(); return;
     }
   }
@@ -103,7 +104,7 @@ async function hand() {
   fresh(); const st = t.p.map(p => p.stack); t.start();
   if (G.role === 'host') {
     const cs = await guard(Promise.all(t.p.map((p, i) => G.who[i] && p.cards.length ? seal(G.who[i].pub, p.cards) : 0)));
-    G.log = { k: G.gid + '.' + G.hand, hd: { h: G.hand, d: t.dealer, sb: t.sb, st, m: G.m, mut: G.mut, cs, ids: G.ids, nm: G.nm, w: whoList(), pub, up }, ev: [] }; publish();
+    G.log = { k: G.gid + '.' + G.hand, hd: { h: G.hand, d: t.dealer, sb: t.sb, st, m: G.m, mut: G.mut, cs, ids: G.ids, nm: G.nm, w: whoList(), pub, up, tt: G.turn }, ev: [] }; publish();
     G.extra.splice(0).forEach(([i, s]) => speak(i, s));
   }
   await begin(t.p[0].cards, up);
@@ -113,7 +114,7 @@ async function hand() {
   }
   await end();
 }
-const onTurn = () => { const i = G.t.turn; sc.lookAt(i - 1); G.deadline = ONLINE() && (!i || G.who[i]) ? Date.now() + TURN * 1000 : 0; draw(); };
+const onTurn = () => { const i = G.t.turn; sc.lookAt(i - 1); G.deadline = ONLINE() && (!i || G.who[i]) ? Date.now() + G.turn * 1000 : 0; draw(); };
 // Distribui na tela; mine = minhas duas cartas
 async function begin(mineCards, up) {
   const t = G.t, plays = t.p.map(p => !p.fold); G.live = true;
@@ -146,8 +147,8 @@ async function bot(i) {
   if (G.mut && G.m[i] && !G.used[i] && Math.random() < .13) { const foes = t.live.filter(q => q !== t.p[i]).map(q => t.p.indexOf(q)), c = t.p[i].cards; await (Math.random() < .5 ? doTrick(i, 'pick', pick(foes)) : doTrick(i, 'troca', c[0] >> 2 < c[1] >> 2 ? 0 : 1)); }
   const d = decide(t, i, p, { heat: G.heat[i] || 0, known: G.known[i] || [] });
   if (d.type === 'raise' && Math.random() < (d.bluff ? .8 : .14)) { tique(i); send(['t', i]); G.tells.push({ i, bluff: d.bluff }); await wait(1500); }
-  const l = t.legal(i), quiet = d.type === 'call' && !l.call;
-  apply(d, !quiet && Math.random() < .5 ? pick(d.type === 'raise' ? p.up : d.type === 'fold' ? p.fold : p.call) : ''); await wait(750);
+  const l = t.legal(i), tudo = p.tudo && d.type === 'raise' && d.to >= t.p[i].stack + t.p[i].bet, quiet = d.type === 'call' && !l.call;
+  apply(d, tudo ? p.tudo : !quiet && Math.random() < .5 ? pick(d.type === 'raise' ? p.up : d.type === 'fold' ? p.fold : p.call) : ''); await wait(750);
 }
 
 // ---------- mutretas ----------
@@ -192,7 +193,7 @@ const btn = (t, f, c = '') => { const b = document.createElement('button'); b.cl
 function shut() { G.input = false; G.onpick = null; G.main = null; clearTimeout(G.clock); tags.forEach(e => e.plate.classList.remove('pick')); $('cartas').classList.remove('troca'); $('acoes').replaceChildren(); }
 function openInput(done) {
   const t = G.t; G.input = true; snd.fx('turn'); draw(); const go = a => { shut(); draw(); done(a); };
-  if (ONLINE()) G.clock = setTimeout(() => go({ type: t.legal(0).call ? 'fold' : 'call' }), TURN * 1000 - 1500);
+  if (ONLINE()) G.clock = setTimeout(() => go({ type: t.legal(0).call ? 'fold' : 'call' }), G.turn * 1000);
   G.main = () => {
     const l = t.legal(0); G.onpick = null; tags.forEach(e => e.plate.classList.remove('pick')); $('cartas').classList.remove('troca');
     const a = [btn(l.call ? (l.call >= t.p[0].stack ? `Pagar tudo (${l.call})` : `Pagar ${l.call}`) : 'Passar', () => go({ type: 'call' }), 'sim')];
@@ -219,7 +220,7 @@ function trick() {
     if (!G.input) return;
     if (G.role === 'guest') { G.m[0]--; G.used[0] = true; O.room.presence({ mut: { k: G.key, w, a: w === 'pick' ? back(arg) : arg } }).catch(() => {}); shut(); $('acoes').replaceChildren(line('', 'Mão embaixo da mesa...')); draw(); return; }
     const m = G.main; clearTimeout(G.clock); G.busy = true; $('acoes').replaceChildren(); try { await doTrick(0, w, arg); } catch (e) { if (e !== STOP) throw e; return; } finally { if (G) G.busy = false; }
-    if (ONLINE()) { G.deadline = Date.now() + TURN * 1000; const b = m; G.clock = setTimeout(() => { b(); $('acoes').querySelector(t.legal(0).call ? '.no' : '.sim')?.click(); }, TURN * 1000 - 1500); } m(); draw();
+    if (ONLINE()) { G.deadline = Date.now() + G.turn * 1000; const b = m; G.clock = setTimeout(() => { b(); $('acoes').querySelector(t.legal(0).call ? '.no' : '.sim')?.click(); }, G.turn * 1000); } m(); draw();
   };
   dialog(`<h2>Mutreta</h2><p>Você tem ${G.m[0]}. Só dá para usar uma por mão, e a cada quatro mãos chega outra. ${ONLINE() ? 'A mesa inteira tem dois segundos para apertar "Peguei no pulo!".' : 'A chance de te pegarem no pulo é de 1 em 4.'} Se te flagrarem, você paga ${t.bb} e a mutreta falha.</p><div class="col"></div>`, d => {
     const c = d.querySelector('.col'), it = (n, s, f, off) => { const b = btn(n, () => { closeD(); if (G?.input) f(); }); const e = document.createElement('small'); e.textContent = s; b.append(e); b.disabled = off; c.append(b); };
@@ -279,12 +280,12 @@ function publish() {
 }
 function send(e) { if (G?.role === 'host' && G.log) { G.log.ev = [...G.log.ev, e]; publish(); } }
 async function human(i) {
-  const t = G.t, w = G.who[i]; let until = Date.now() + TURN * 1000 + 2500, away = 0;
+  const t = G.t, w = G.who[i]; let until = Date.now() + G.turn * 1000 + 2500, away = 0;
   for (;;) {
     await guard(new Promise(r => setTimeout(r, 120))); const p = pres(i);
     if (!p) { if ((away += 120) > 9000) { say(`${nameOf(i)} caiu. O computador assume até voltar.`, 2600); return bot(i); } continue; } away = 0;
     const m = p.mut, a = p.act;
-    if (G.mut && m && m.k === G.log.k && !G.used[i] && G.m[i] > 0) { const x = m.a | 0; if (m.w === 'pick' ? x !== i && t.p[x] && !t.p[x].fold : m.w === 'troca' ? x === 0 || x === 1 : m.w === 'prox' && t.board.length < 5) { await doTrick(i, m.w, x); until = Date.now() + TURN * 1000 + 2500; G.deadline = until; continue; } }
+    if (G.mut && m && m.k === G.log.k && !G.used[i] && G.m[i] > 0) { const x = m.a | 0; if (m.w === 'pick' ? x !== i && t.p[x] && !t.p[x].fold : m.w === 'troca' ? x === 0 || x === 1 : m.w === 'prox' && t.board.length < 5) { await doTrick(i, m.w, x); until = Date.now() + G.turn * 1000 + 2500; G.deadline = until - 2500; continue; } }
     if (a && a.k === G.log.k && a.n === G.n && ['fold', 'call', 'raise'].includes(a.t)) { apply({ type: a.t, to: Number(a.to) || 0 }); return wait(500); }
     if (Date.now() > until) { apply({ type: t.legal(i).call ? 'fold' : 'call' }); return wait(500); }
   }
@@ -306,19 +307,18 @@ function hostSync() {
 }
 async function reseat(i) { const l = G.log, c = G.t.p[i].cards; if (!l) return; const s = c.length ? await seal(G.who[i].pub, c) : 0; if (G?.log !== l) return; const cs = l.hd.cs.slice(); cs[i] = s; G.log = { ...G.log, hd: { ...l.hd, cs, w: whoList() } }; publish(); }
 const sign = (n, on, vaga) => R0.presence({ mesa: { c: O.code, ch: opt.me, nm: myName(), n, max: opt.n + 1, on, vaga } }).catch(() => {});
-function announce() { const seats = seatsNow(), s = JSON.stringify([seats, opt.n, opt.bots]); if (s === O.said) return; O.said = s; O.room.presence({ host: { seats, n: opt.n, bots: opt.bots } }).catch(() => {}); sign(seats.length, 0, 0); }
+function announce() { const seats = seatsNow(), s = JSON.stringify([seats, opt.n, opt.bots, opt.turn]); if (s === O.said) return; O.said = s; O.room.presence({ host: { seats, n: opt.n, bots: opt.bots, turn: opt.turn } }).catch(() => {}); sign(seats.length, 0, 0); }
 function startOnline() {
   const g = O.list.slice(), bots = PEOPLE.map(p => p.id).filter(c => c !== opt.me && !g.some(x => x.ch === c)).sort(() => Math.random() - .5).slice(0, opt.bots ? Math.max(0, opt.n - g.length) : 0);
   const o = [...g.map(x => [x.ch, x]), ...bots.map(c => [c, null])].sort(() => Math.random() - .5);
   sign(g.length + 1, 1, bots.length ? 1 : 0); const gid = Math.random().toString(36).slice(2, 7);
-  sit({ ids: [opt.me, ...o.map(x => x[0])], who: [null, ...o.map(x => x[1])], nm: uniq([[0, 0, myName()], ...o.map(x => [0, 0, x[1]?.nm || BY[x[0]].n])]).map(x => x[2]), mut: opt.mut, role: 'host' }); G.gid = gid;
+  sit({ ids: [opt.me, ...o.map(x => x[0])], who: [null, ...o.map(x => x[1])], nm: uniq([[0, 0, myName()], ...o.map(x => [0, 0, x[1]?.nm || BY[x[0]].n])]).map(x => x[2]), mut: opt.mut, turn: opt.turn, role: 'host' }); G.gid = gid;
 }
 async function hostLoop() {
   await wait(50);
   for (;;) {
     const t = G.t; hostSync();
     for (const p of O.queue || []) { const i = t.p.findIndex((q, j) => j && q.stack > 0 && !G.who[j]); if (i > 0) { G.who[i] = p; G.nm = G.ids.map((_, k) => k === i ? p.nm : nameOf(k)); G.nm = uniq(G.nm.map(x => [0, 0, x])).map(x => x[2]); G.extra.push([i, 'Cheguei! Agora quem joga sou eu.']); } } O.queue = [];
-    t.p.forEach((p, i) => { if (!p.stack && (!i || G.who[i]) && !G.fi[i] && G.in[i]) { G.fi[i] = 1; p.stack = 300; G.extra.push([i, 'Pendura no fiado!']); } });
     for (let i = 0; i < t.p.length; i++) if (G.in[i] && !t.p[i].stack) await leaveSeat(i);
     const al = t.p.map((p, i) => i).filter(i => t.p[i].stack > 0);
     if (al.length === 1 || !al.some(i => !i || G.who[i])) { const w = al.reduce((a, b) => t.p[b].stack > t.p[a].stack ? b : a); send(['w', w]); await champion(w); O.said = ''; O.list = O.list.filter(x => live(x.peer)); O.room.presence({ log: null }).catch(() => {}); toWait(); return; }
@@ -338,7 +338,7 @@ function guestSync() {
 const names = h => h.ids.map((c, i) => clean(h.nm?.[i], c));
 function sitGuest(l, s) {
   const n = l.hd.ids.length, rot = a => a.map((_, i) => a[(i + s) % n]), h = l.hd;
-  sit({ role: 'guest', rot: s, ids: rot(h.ids), stacks: rot(h.st), nm: rot(names(h)), who: rot(h.w).map(p => p ? { peer: p } : null), mut: h.mut, m: rot(h.m), dealer: 0, hand: h.h });
+  sit({ role: 'guest', rot: s, ids: rot(h.ids), stacks: rot(h.st), nm: rot(names(h)), who: rot(h.w).map(p => p ? { peer: p } : null), mut: h.mut, turn: h.tt, m: rot(h.m), dealer: 0, hand: h.h });
 }
 async function follow() {
   await wait(20);
@@ -364,7 +364,7 @@ async function play(e) {
   else if (e[0] === 't' && i) { tique(i); await wait(1300); }
   else if (e[0] === 's') { if (i || !G.taunted) talk(i, String(e[2]).slice(0, 80)); }
   else if (e[0] === 'x') { const n = G.pos; flagra(i, () => O.room.presence({ pega: { k: G.key, n } }).catch(() => {})); }
-  else if (e[0] === 'y') { $('flagra').hidden = true; const by = e[3] < 0 ? -1 : loc(e[3]), n = e[4] | 0; if (i) G.m[i]--; if (by >= 0) fine(i, by, n); const p = !i && e[6] ? await guard(open(theLog()?.hd.pub, e[6])) : null; await showTrick(i, e[2], by, n, e[2] === 'pick' ? loc(e[5] | 0) : e[5] | 0, p); if (!i) { G.asked = -1; G.deadline = Date.now() + TURN * 1000; } }
+  else if (e[0] === 'y') { $('flagra').hidden = true; const by = e[3] < 0 ? -1 : loc(e[3]), n = e[4] | 0; if (i) G.m[i]--; if (by >= 0) fine(i, by, n); const p = !i && e[6] ? await guard(open(theLog()?.hd.pub, e[6])) : null; await showTrick(i, e[2], by, n, e[2] === 'pick' ? loc(e[5] | 0) : e[5] | 0, p); if (!i) { G.asked = -1; G.deadline = Date.now() + G.turn * 1000; } }
   else if (e[0] === 'e') { shut(); e[1].forEach(([j, c]) => { t.p[loc(j)].cards = c.map(x => x % 52); }); G.tells = e[2].map(([j, b]) => ({ i: loc(j), bluff: !!b })); if (t.phase === 'end') await end(); }
   else if (e[0] === 'w') { O.over = G.key; await champion(i); toWait(); }
 }
@@ -422,14 +422,14 @@ const seatsNow = () => O.host ? (live(O.host)?.presence.host?.seats || []).filte
 // dois nomes iguais viram "Ana" e "Ana 2"
 function uniq(a) { const u = new Set(); return a.map(([p, c, nm]) => { let k = 1, x = nm; while (u.has(x)) x = `${nm.slice(0, 12)} ${++k}`; u.add(x); return [p, c, x]; }); }
 function waitRoom() {
-  if (!O || G) return; const h = !O.host, H = live(O.host)?.presence, info = h ? { n: opt.n, bots: opt.bots } : H?.host;
+  if (!O || G) return; const h = !O.host, H = live(O.host)?.presence, info = h ? { n: opt.n, bots: opt.bots, turn: opt.turn } : H?.host;
   if (H?.log && !h) { view('Partida rolando', 'Você entra na próxima mão, no lugar de um personagem do computador. Se a mesa só tiver gente, espere esta partida acabar.', [], [voltar()]); return; }
   const seats = seatsNow(), n = seats.length, max = (info?.n | 0) + 1, left = Math.max(0, max - n), inn = h || seats.some(s => s[0] === O.me), boss = h ? 'você' : seats[0]?.[2] || 'quem abriu a mesa';
   if (!h && info && !inn && !left) { view('Squad cheio', 'Todas as vagas foram ocupadas. Se alguém sair, você entra sozinho.', [], [voltar()]); return; }
   const list = seats.map(([p, c, nm], k) => { const e = face(c, nm + (p === O.me ? ' (você)' : ''), k ? BY[c].n : `${BY[c].n}, abriu a mesa`); if (p === O.me) e.classList.add('eu'); return e; });
   for (let k = 0; k < left; k++) { const e = face('', 'Vaga aberta', info?.bots ? 'O computador completa' : 'Falta uma pessoa'); e.classList.add('vaga'); list.push(e); }
   const ready = n > 1 && (opt.bots || !left);
-  view(h ? 'Seu squad' : `Squad de ${boss}`, `${n} de ${max} no squad. ` + (h ? (ready ? 'Tudo pronto para começar.' : n < 2 ? 'Chame pelo menos uma pessoa.' : `${left > 1 ? 'Faltam' : 'Falta'} ${left} para completar.`) : `${boss} dá a partida.`), list, h ? [voltar(), btn(ready ? 'Começar' : 'Esperando o squad', startOnline, 'sim')] : [voltar()]);
+  view(h ? 'Seu squad' : `Squad de ${boss}`, `${n} de ${max} no squad, ${turnOk(info?.turn)} segundos por jogada. ` + (h ? (ready ? 'Tudo pronto para começar.' : n < 2 ? 'Chame pelo menos uma pessoa.' : `${left > 1 ? 'Faltam' : 'Falta'} ${left} para completar.`) : `${boss} dá a partida.`), list, h ? [voltar(), btn(ready ? 'Começar' : 'Esperando o squad', startOnline, 'sim')] : [voltar()]);
   if (h) $('onB').lastChild.disabled = !ready;
   // trocar de personagem sem sair da mesa
   const used = seats.map(s => s[1]), my = seats.find(s => s[0] === O.me)?.[1], row = document.createElement('div'); row.className = 'troca';
@@ -437,7 +437,7 @@ function waitRoom() {
   const x = [row];
   if (h) {
     const t = document.createElement('div'); t.className = 'ops2'; const set = (n) => { opt.n = n; save('opt', opt); hostSync(); }, less = btn('−', () => set(opt.n - 1)), more = btn('+', () => set(opt.n + 1)); less.setAttribute('aria-label', 'Menos vagas'); more.setAttribute('aria-label', 'Mais vagas'); less.disabled = opt.n <= Math.max(1, n - 1); more.disabled = opt.n >= 6;
-    t.append(line('', 'Vagas'), less, line('num', max), more, btn(opt.bots ? 'Computador completa: sim' : 'Computador completa: não', () => { opt.bots = !opt.bots; save('opt', opt); hostSync(); }), btn('Copiar link da mesa', async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(`${LINK}#mesa-${O.code}`); b.textContent = 'Link copiado'; } catch { b.replaceWith(line('link', `${LINK}#mesa-${O.code}`)); } }, 'azul'));
+    t.append(line('', 'Vagas'), less, line('num', max), more, btn(opt.bots ? 'Computador completa: sim' : 'Computador completa: não', () => { opt.bots = !opt.bots; save('opt', opt); hostSync(); }), btn(`Tempo por jogada: ${turnOk(opt.turn)}s`, () => { opt.turn = TURNS[(TURNS.indexOf(turnOk(opt.turn)) + 1) % TURNS.length]; save('opt', opt); hostSync(); }), btn('Copiar link da mesa', async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(`${LINK}#mesa-${O.code}`); b.textContent = 'Link copiado'; } catch { b.replaceWith(line('link', `${LINK}#mesa-${O.code}`)); } }, 'azul'));
     const g = document.createElement('div'); g.id = 'gentes'; x.push(t, g);
   }
   $('onX').replaceChildren(...x); if (h) drawPeople(); ui();
@@ -464,7 +464,7 @@ $('bMenu').onclick = () => dialog('<h2>Pausa pro café</h2><div class="col"></di
   const c = d.querySelector('.col'), tg = (k, n) => { const b = btn('', () => { opt[k] = !opt[k]; save('opt', opt); snd.set(opt); sh(); }), sh = () => b.textContent = `${n}: ${opt[k] ? 'sim' : 'não'}`; sh(); c.append(b); };
   tg('music', 'Pagodinho'); tg('fx', 'Efeitos'); tg('fast', 'Mesa rápida'); c.append(btn('Como se joga', help)); c.append(btn(ONLINE() ? (G.role === 'host' ? 'Fechar a mesa para todo mundo' : 'Sair da mesa') : 'Sair para o menu (a mão atual recomeça depois)', () => { closeD(); menu(); }));
 });
-const help = () => dialog(`<h2>Como se joga</h2><p>Cada pessoa recebe duas cartas fechadas. Cinco cartas abrem na mesa: três, depois uma, depois outra. Entre cada abertura, todo mundo aposta.</p><p><b>Correr</b> larga a mão. <b>Passar</b> segue sem apostar. <b>Pagar</b> cobre a aposta. <b>Aumentar</b> obriga os outros a cobrir a sua.</p><p>Quem fica até o fim com a melhor mão leva o pote. Se todos correrem, você leva sem mostrar nada, e é aí que mora o blefe.</p><p>O limão marca quem deu as cartas. Os dois lugares seguintes pagam os blinds, que sobem a cada ${EVERY} mãos.</p><p>Fique de olho nos <b>tiques</b>, e se alguém mexer embaixo da mesa, aperte <b>Peguei no pulo</b> antes que a mutreta aconteça.</p>`);
+const help = () => dialog(`<h2>Como se joga</h2><p>Cada pessoa recebe duas cartas fechadas. Cinco cartas abrem na mesa: três, depois uma, depois outra. Entre cada abertura, todo mundo aposta.</p><p><b>Correr</b> larga a mão. <b>Passar</b> segue sem apostar. <b>Pagar</b> cobre a aposta. <b>Aumentar</b> obriga os outros a cobrir a sua.</p><p>Quem fica até o fim com a melhor mão leva o pote. Se todos correrem, você leva sem mostrar nada, e é aí que mora o blefe.</p><p>O limão marca quem deu as cartas. Os dois lugares seguintes pagam os blinds, que sobem a cada ${EVERY} mãos.</p><p>Fique de olho nos <b>tiques</b>, e se alguém mexer embaixo da mesa, aperte <b>Peguei no pulo</b> antes que a mutreta aconteça.</p><p>Quem fica sem tampinha sai da partida e só assiste. Na mesa online, o tempo por jogada é escolhido por quem abre a mesa, até 20 segundos: se acabar, o jogo passa ou corre por você.</p>`);
 
 // ---------- menu ----------
 function home() { $('labels').replaceChildren(); $('flagra').hidden = true; say(''); if (dlg.open) dlg.close(); $('topo').hidden = $('mesa').hidden = true; $('menu').hidden = false; sc.clear(); preview(); }

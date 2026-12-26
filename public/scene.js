@@ -42,28 +42,93 @@ function move(o, to, ms, arc = .5, rot) {
 
 // ---------- personagens cabeçudos ----------
 const capGeo = (() => { const s = new T.Shape(), n = 42; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, r = i & 1 ? .098 : .113; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(r, 0); } const g = new T.ExtrudeGeometry(s, { depth: .03, bevelEnabled: true, bevelSize: .012, bevelThickness: .014, bevelSegments: 2 }); g.rotateX(-Math.PI / 2); return g; })();
+// muitos cachinhos num desenho só; l = [x, y, z, raio]
+function curls(g, c, l) {
+  const m = new T.InstancedMesh(new T.IcosahedronGeometry(1, 2), M(c), l.length), k = new T.Matrix4();
+  l.forEach(([x, y, z, r], i) => m.setMatrixAt(i, k.makeScale(r, r, r).setPosition(x, y, z)));
+  m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); return m;
+}
+const dice = s => () => (s = s * 16807 % 2147483647) / 2147483647;
+// casca de cachos em volta da cabeça; keep decide onde nasce cabelo
+function shell(n, seed, size, keep, grow = () => 1) {
+  const r = dice(seed), l = [];
+  for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + .5) / n, a = i * 2.39996, q = Math.sqrt(1 - y * y), x = Math.cos(a) * q, z = Math.sin(a) * q; if (!keep(x, y, z)) continue; const k = grow(x, y, z); l.push([x * .64 * k, .52 + y * .62 * k, z * .58 * k - .06, size * (.85 + r() * .4)]); }
+  return l;
+}
+const slab = (g, pts, d, c, z = 0) => { const s = new T.Shape(); pts.forEach((p, i) => i ? p.length > 2 ? s.quadraticCurveTo(...p) : s.lineTo(...p) : s.moveTo(...p)); const e = new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 2 }); e.translate(0, 0, -d / 2); return add(g, e, c, 0, 0, z); };
+const ring = (g, r, t, c, x, y, z, rx = 0) => { const m = add(g, new T.TorusGeometry(r, t, 8, 30), c, x, y, z); m.rotation.x = rx; return m; };
+const SILVER = mat('#dfe5ea', { roughness: .25, metalness: .45 }), GOLD = mat('#f2b92c', { roughness: .3, metalness: .35 }), LENS = mat('#14161b', { roughness: .15 });
+const HAIR = {
+  // curtinho, óculos escuros no alto da cabeça e camisa florida aberta
+  joao(g, head, h) {
+    box(head, 1.18, .36, 1.02, h, 0, .93, -.05, .18); box(head, 1.18, .4, .7, h, 0, .72, -.2, .15);
+    const o = new T.Group(); o.position.set(0, 1.03, .42); o.rotation.x = -.5; head.add(o);
+    for (const q of [-1, 1]) { box(o, .5, .3, .07, '#0b0c0f', q * .28, 0, 0, .09); box(o, .41, .21, .03, LENS, q * .28, 0, .035, .06); box(o, .05, .06, .75, '#0b0c0f', q * .57, .03, -.36, .02); } box(o, .14, .06, .06, '#0b0c0f', 0, .05, 0, .02);
+    for (const q of [-1, 1]) for (const [x, y, c] of [[.4, .3, '#ffc928'], [.27, .08, '#fff4d6'], [.44, -.02, '#ef6b4a'], [.3, -.28, '#ffc928']]) { for (let i = 0; i < 5; i++) ball(g, .042, c, q * x + Math.cos(i * 1.257) * .045, y + Math.sin(i * 1.257) * .045, .355, 1, 1, .3); ball(g, .025, '#7a3d12', q * x, y, .365, 1, 1, .5); }
+  },
+  // liso puxado para trás, rabo de cavalo no ombro e colar de concha
+  fernanda(g, head, h) {
+    box(head, 1.2, .86, 1.05, h, 0, .72, -.09, .4); box(head, 1.2, .8, .6, h, 0, .6, -.27, .2);
+    ball(head, .2, h, .3, .12, -.5); ring(head, .13, .04, '#2a2420', .42, .02, -.42, 1.2);
+    [[.56, .02, -.3, .2], [.68, -.2, -.05, .2], [.66, -.45, .2, .18], [.6, -.72, .34, .15], [.56, -.95, .4, .1]].forEach(([x, y, z, r]) => ball(head, r, h, x, y, z, .85, 1.35, .85));
+    ring(g, .3, .018, SILVER, 0, .34, .14, 1.05);
+    const c = new T.Group(); c.position.set(0, .1, .385); c.scale.setScalar(1.15); g.add(c); ball(c, .13, SILVER, 0, 0, 0, 1, 1, .22); for (let i = -3; i < 4; i++) { const r = box(c, .035, .22, .035, SILVER, Math.sin(i * .38) * .075, Math.cos(i * .38) * .06 - .03, .02, .015); r.rotation.z = -i * .38; } ball(c, .03, '#ffffff', 0, -.09, .05);
+    for (const q of [-1, 1]) { ball(head, .06, SILVER, q * .67, .33, .08, .7, 1, 1); ball(head, .04, SILVER, q * .68, .22, .08, .7, 1.2, 1); }
+  },
+  // cachos em cima, lateral baixa, bigodinho e corrente dourada
+  vitor(g, head, h) {
+    box(head, 1.18, .34, .92, '#6d4a35', 0, .76, -.12, .14); box(head, 1.1, .3, .95, h, 0, .98, -.05, .14); const r = dice(11), l = [];
+    for (let i = 0; i < 64; i++) { const a = i * 2.39996, d = Math.sqrt(i / 64); l.push([Math.cos(a) * d * .54, 1.2 - d * d * .14 + r() * .07, Math.sin(a) * d * .5, .1 + r() * .045]); } curls(head, h, l);
+    for (const q of [-1, 1]) box(head, .15, .035, .04, '#7a5138', q * .09, .285, .535, .015).rotation.z = q * -.2;
+    ring(g, .27, .032, GOLD, 0, .4, .1, 1.1);
+  },
+  // ondulado curto, bigode, cavanhaque e barba rente no maxilar
+  miguel(g, head, h) {
+    box(head, 1.18, .3, .95, '#3c2a22', 0, .8, -.1, .13); box(head, 1.17, .3, 1.02, h, 0, .99, -.04, .15); const r = dice(5), l = [];
+    for (let i = 0; i < 44; i++) { const a = i * 2.39996, d = Math.sqrt(i / 44); l.push([Math.cos(a) * d * .5, 1.13 - d * d * .06 + r() * .03, Math.sin(a) * d * .47 - .02, .1 + r() * .03]); } curls(head, h, l);
+    for (const q of [-1, 1]) { const b = box(head, .23, .055, .05, h, q * .11, .315, .535, .025); b.rotation.z = q * -.28; add(head, new T.TubeGeometry(new T.CatmullRomCurve3([[.555, .72, .16], [.56, .42, .17], [.525, .2, .2], [.42, .06, .25], [.27, -.005, .29], [.1, -.03, .32]].map(([x, y, z]) => new T.Vector3(q * x, y, z))), 30, .045, 8), h); }
+    ball(head, .035, h, 0, .085, .455, 1, 1, .6); ball(head, .16, h, 0, -.035, .33, 1.15, .55, .7);
+  },
+  // cacheado curto, redondo e volumoso, caindo mais para um lado
+  ana(g, head, h) {
+    box(head, 1.18, .5, .9, h, 0, .86, -.14, .2); box(head, 1.18, 1, .4, h, 0, .5, -.38, .16);
+    curls(head, h, [...shell(230, 7, .145, (x, y, z) => y > -.82 && !(z > .3 && y < .62 - Math.max(0, x) * .5 && x > -.72 && x < .62), x => 1.12 + Math.max(0, x) * .2), ...shell(150, 23, .11, (x, y, z) => y > -.7 && !(z > .2 && y < .7 && x > -.8 && x < .68), x => 1.32 + Math.max(0, x) * .2), [.42, .98, .5, .15], [.52, .84, .5, .14], [.58, .7, .47, .13], [.24, 1.07, .48, .14], [-.02, 1.1, .46, .12], [.62, .56, .42, .12]]);
+  },
+  // cachos compridos soltos, um lado jogado para a frente
+  raissa(g, head, h) {
+    box(head, 1.2, .8, 1.05, h, 0, .74, -.08, .38); box(head, 1.2, 1.1, .36, h, 0, .4, -.42, .15); const r = dice(3), l = shell(170, 9, .125, (x, y, z) => y > .3 && !(z > .3 && y < .6 + Math.max(0, .35 - Math.abs(x - .1)) * .7), () => 1.03);
+    const lock = (x, z, y0, y1, w) => { for (let y = y0, k = 0; y > y1; y -= .075, k++) l.push([x + Math.sin(k * 1.1 + x * 9) * .07 * w, y, z + Math.cos(k * 1.1 + x * 9) * .07 * w + (y < -.1 ? .05 : 0), .115 - Math.max(0, .12 - (y - y1)) * .4 + r() * .02]); };
+    for (const q of [-1, 1]) { lock(q * .62, .3, .95, q < 0 ? -.75 : -.35, 1); lock(q * .72, .1, .95, q < 0 ? -.7 : -.5, 1.1); lock(q * .74, -.14, .9, -.6, 1.1); lock(q * .6, -.4, .9, -.65, 1.1); } lock(-.52, .42, .8, -.7, .9); lock(-.3, -.52, .6, -.7, 1); lock(.05, -.55, .6, -.7, 1); lock(.35, -.52, .6, -.7, 1);
+    curls(head, h, l); ring(g, .29, .012, GOLD, 0, .36, .14, 1.05); ball(g, .035, GOLD, 0, .2, .335);
+  },
+  // crespo curtinho; a falha na sobrancelha é feita junto com as outras
+  matheus(g, head, h) {
+    box(head, 1.18, .36, .92, '#4a362c', 0, .78, -.12, .14); box(head, 1.14, .26, .98, h, 0, .99, -.05, .13);
+    const r = dice(13), l = []; for (let i = 0; i < 260; i++) { const a = i * 2.39996, d = Math.sqrt(i / 260), f = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))) ** -.6; l.push([Math.cos(a) * d * f * .56, 1.12 - d ** 6 * .16 + r() * .015, Math.sin(a) * d * f * .49 - .03, .05 + r() * .015]); } curls(head, h, l);
+  },
+};
 export function person(p) {
-  const g = new T.Group(), head = new T.Group(), arms = [], k = p.skin, h = p.hair;
-  const torso = box(g, 1.02, 1.25, .62, p.shirt, 0, -.18, 0, .26);
+  const g = new T.Group(), head = new T.Group(), arms = [], k = p.skin, h = p.hair, skinTop = p.um || p.open;
+  const torso = box(g, 1.02, 1.25, .62, skinTop ? k : p.shirt, 0, -.18, 0, .26);
+  if (p.um) slab(g, [[-.5 * p.um, -.8], [.5 * p.um, -.8], [.51 * p.um, .02], [-.12 * p.um, .4], [-.3 * p.um, .46], [-.5 * p.um, .46, -.52 * p.um, .22]], .62, p.shirt);
+  if (p.open) for (const q of [-1, 1]) slab(g, [[q * .52, -.8], [q * .1, -.8], [q * .12, -.05], [q * .24, .47], [q * .52, .46, q * .53, .2]], .64, p.shirt);
   cyl(g, .17, .2, .3, k, 0, .48, 0);
+  if (p.polo) { for (const q of [-1, 1]) { const c = box(g, .3, .13, .07, p.polo, q * .17, .4, .3, .03); c.rotation.set(-.35, q * .3, q * .5); } box(g, .13, .5, .03, p.polo, 0, .08, .315, .01); for (const y of [.2, .04, -.12]) ball(g, .022, '#dfe3ea', 0, y, .335, 1, 1, .5); }
   head.position.set(0, .62, .04); g.add(head);
   box(head, 1.16, 1.12, 1.02, k, 0, .5, 0, .42);
   ball(head, .13, k, -.6, .46, 0, .6, 1, .8); ball(head, .13, k, .6, .46, 0, .6, 1, .8);
   ball(head, .1, new T.Color(k).offsetHSL(0, .05, -.05).getStyle(), 0, .4, .54, 1, .85, .9);
-  const eyes = [-1, 1].map(s => { const e = new T.Group(); e.position.set(s * .23, .56, .49); head.add(e); ball(e, .115, '#fffdf6', 0, 0, 0, .9, 1.15, .4); ball(e, .062, '#1b1512', 0, -.005, .035, 1, 1.15, .5); ball(e, .018, '#ffffff', .02, .035, .07); return e; });
-  const brows = [-1, 1].map(s => box(head, .25, .055, .06, h === '#ead9a0' ? '#6b4a2a' : h, s * .23, .76, .52, .025));
-  const mouth = box(head, .3, .05, .05, '#7a221d', 0, .2, .5, .024);
-  if (p.style === 'bone') { const c = ball(head, .62, '#f3c22b', 0, .72, -.03, 1, .72, .9); c.geometry = new T.SphereGeometry(.62, 24, 12, 0, 7, 0, 1.6); box(head, .8, .06, .5, '#1d5fa8', 0, .75, .62, .03); box(head, .5, .1, .08, h, 0, .3, .53, .045); box(head, 1.14, .3, .5, h, 0, .55, -.28, .12); }
-  if (p.style === 'cachos') { let s = 3; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 46; i++) { const a = r() * 6.3, y = r(); const x = Math.cos(a) * .66, z = Math.sin(a) * .55 - .12; if (z > .22 && y < .75) continue; ball(head, .2 + r() * .06, h, x * (1.05 - y * .25), .15 + y * .95, z); } for (const q of [-1, 1]) { const t = add(head, new T.TorusGeometry(.17, .026, 8, 24), '#ffc928', q * .23, .55, .57); t.scale.y = .95; } box(head, .12, .03, .03, '#ffc928', 0, .57, .58, .01); }
-  if (p.style === 'topete') { box(head, 1.14, .34, .95, h, 0, .97, -.05, .15); for (let i = 0; i < 5; i++) { const t = box(head, .26, .42, .5, h, -.42 + i * .21, 1.16, .26, .12); t.rotation.x = -.45; t.rotation.z = -.12; } const n = add(g, new T.TorusGeometry(.24, .025, 8, 26), '#ffc928', 0, .36, .2); n.rotation.x = 1.15; }
-  if (p.style === 'barba') { box(head, 1.18, .36, .98, h, 0, .96, -.05, .17); box(head, 1.1, .4, .5, h, 0, .06, .32, .19); mouth.position.z = .59; mouth.position.y = .17; box(head, .42, .09, .08, h, 0, .28, .55, .04); [[-.3, .1], [.2, -.15], [.34, .22], [-.12, -.4], [-.36, -.35]].forEach(([x, y], i) => ball(g, .1, i & 1 ? '#ffc928' : '#fff4d6', x, y, .29, 1, 1, .25)); }
-  if (p.style === 'franja') { box(head, 1.26, .4, 1.1, h, 0, .95, -.02, .19); box(head, 1.1, .2, .1, h, 0, .86, .52, .05); for (const q of [-1, 1]) box(head, .2, .9, .72, h, q * .6, .48, -.06, .09); box(head, 1.2, 1, .3, h, 0, .5, -.45, .12); }
-  if (p.style === 'coque') { box(head, 1.2, .36, 1.04, h, 0, .97, -.05, .17); box(head, 1.16, .7, .3, h, 0, .6, -.42, .14); ball(head, .34, h, 0, 1.36, -.12); ball(head, .2, h, .1, 1.6, -.12); for (const q of [-1, 1]) add(head, new T.TorusGeometry(.13, .024, 8, 22), '#ffc928', q * .66, .2, .05); mouth.material = M('#d11f4f'); }
-  if (p.style === 'nevou') { box(head, 1.18, .24, 1.02, h, 0, 1, -.04, .11); for (const q of [-1, 1]) { const l = box(head, .4, .2, .06, '#1b1f2b', q * .24, 1.06, .5, .07); l.rotation.x = -.3; } box(head, 1.2, .06, .5, '#d8352a', 0, 1.06, .25, .02); }
-  if (p.id === 'joao') for (const x of [-.3, 0, .3]) box(g, .1, 1, .02, '#f7f2dd', x, -.12, .315, .01);
-  if (p.id === 'matheus') ball(g, .17, '#ffc928', 0, -.05, .3, 1, 1, .2);
-  if (p.id === 'raissa') box(g, .9, .1, .03, '#ffc928', 0, -.05, .31, .01);
-  for (const s of [-1, 1]) { const a = new T.Group(); a.position.set(s * .53, .2, .08); box(a, .27, .5, .28, p.shirt, 0, -.16, 0, .12); box(a, .2, .55, .2, k, 0, -.5, 0, .09); ball(a, .15, k, 0, -.82, 0); a.rotation.set(-1.22, 0, s * -.32); g.add(a); arms.push(a); }
+  const eyes = [-1, 1].map(s => { const e = new T.Group(); e.position.set(s * .23, .56, .49); head.add(e); ball(e, .115, '#fffdf6', 0, 0, 0, .9, 1.15, .4); ball(e, .062, '#1b1512', 0, -.005, .035, 1, 1.15, .5); ball(e, .018, '#ffffff', .02, .035, .07); if (p.lid) { const l = add(e, new T.SphereGeometry(.128, 20, 10, 0, 7, 0, p.lid), k); l.scale.set(.92, 1.13, .72); } return e; });
+  const brow = p.style === 'fernanda' || p.style === 'raissa' || p.style === 'ana' ? .045 : p.style === 'vitor' ? .05 : .075;
+  const brows = [-1, 1].map(s => { const b = new T.Group(); b.position.set(s * .23, .76, .52); head.add(b); if (p.style === 'matheus' && s < 0) { box(b, .16, brow, .06, h, -.06, 0, 0, .025); box(b, .06, brow, .06, h, .095, 0, 0, .02); } else box(b, .26, brow, .06, h, 0, 0, 0, .022); return b; });
+  let mouth;
+  if (p.smile) { // sorriso aberto, com os dentes em cima
+    mouth = new T.Group(); mouth.position.set(0, .235, .475); head.add(mouth); const w = .17 * p.smile, half = (r, d) => { const s = new T.Shape(); s.moveTo(-r, 0); s.quadraticCurveTo(0, -.035, r, 0); s.bezierCurveTo(r * .85, -d, -r * .85, -d, -r, 0); return new T.ExtrudeGeometry(s, { depth: .05, bevelEnabled: true, bevelSize: .012, bevelThickness: .01, bevelSegments: 2 }); };
+    add(mouth, half(w, .19), p.style === 'ana' || p.style === 'raissa' ? '#b04a50' : '#a85a4e'); add(mouth, half(w * .86, .125), '#ffffff', 0, -.012, .018);
+  } else if (p.style === 'fernanda') { mouth = new T.Group(); mouth.position.set(0, .19, .49); head.add(mouth); for (const q of [-1, 1]) ball(mouth, .075, '#a8464c', q * .05, .022, 0, 1.15, .42, .5).rotation.z = q * -.12; ball(mouth, .1, '#b9535a', 0, -.02, 0, 1.15, .4, .5); }
+  else { mouth = new T.Group(); mouth.position.set(p.style === 'joao' ? .04 : 0, .19, .49); head.add(mouth); const c = '#8c4a40', m = box(mouth, .27, .055, .06, c, 0, 0, 0, .026); if (p.style === 'joao') { m.rotation.z = .16; ball(mouth, .035, c, .13, .03, 0, 1, 1, .6); } else ball(mouth, .08, '#b06a5e', 0, -.025, .005, 1.2, .4, .5); }
+  HAIR[p.style](g, head, h);
+  for (const s of [-1, 1]) { const a = new T.Group(), nu = p.bare || p.um; a.position.set(s * .53, .2, .08); box(a, nu ? .23 : .27, .5, nu ? .24 : .28, nu ? k : p.shirt, 0, -.16, 0, .11); box(a, .2, .55, .2, k, 0, -.5, 0, .09); ball(a, .15, k, 0, -.82, 0); a.rotation.set(-1.22, 0, s * -.32); g.add(a); arms.push(a); }
   g.userData = { p, head, arms, eyes, brows, mouth, torso, t: Math.random() * 9, blink: 2, act: null, mood: 0, talk: 0, fold: 0, look: 0 };
   return g;
 }
@@ -75,8 +140,8 @@ function pose(g, dt) {
     const a = u.act; a.k += dt / a.d; const k = Math.min(1, a.k), w = Math.min(1, Math.sin(Math.PI * k) * 2.2), s = Math.sin(u.t * 22);
     const to = (x, y, z) => { R = [-1.22 + (x + 1.22) * w, y * w, -.32 + (z + .32) * w]; };
     switch (a.n) {
-      case 'tv': hy += (a.tv - hy) * w; hx -= .22 * w; break;
-      case 'oculos': to(-2.55, 0, -.62); hx += .1 * w; break;
+      case 'oculos': to(-2.95, 0, -.3 + s * .04); hx += .1 * w; break;
+      case 'colar': to(-1.75, 0, -.95 + s * .05); hx += .16 * w; break;
       case 'batuca': R[0] += Math.max(0, s) * -.35 * w; L[0] += Math.max(0, -s) * -.35 * w; hz += s * .05 * w; break;
       case 'amendoim': to(-2.35 + Math.sin(k * 25) * .3, 0, -.6); mh = 1 + 2 * w * Math.abs(s); break;
       case 'tampinha': R[2] += Math.cos(u.t * 13) * .16 * w; R[0] += Math.sin(u.t * 13) * .12 * w; hx += .3 * w; break;
@@ -84,14 +149,14 @@ function pose(g, dt) {
       case 'coca': to(-3.05 + s * .08, 0, -.12); hz += .16 * w; break;
       case 'mesa': R[0] += .55 * w; hx += .22 * w; hy += .3 * Math.sin(u.t * 9) * w; break;
       case 'aposta': R[0] += -.3 * w; break;
-      case 'festa': R = [-1.22 - 1.7 * w, 0, -.32 + .6 * w]; L = [-1.22 - 1.7 * w, 0, .32 - .6 * w]; g.position.y = u.y + Math.abs(Math.sin(u.t * 9)) * .13 * w; mh = 1 + 3 * w; break;
+      case 'festa': if (u.p.style === 'joao') { to(-2.3, 0, -.55 + s * .05); hx -= .3 * w; hz += .16 * w; break; } R = [-1.22 - 1.7 * w, 0, -.32 + .6 * w]; L = [-1.22 - 1.7 * w, 0, .32 - .6 * w]; g.position.y = u.y + Math.abs(Math.sin(u.t * 9)) * .13 * w; mh = 1 + 3 * w; break;
       case 'triste': hx += .5 * w; break;
     }
     if (a.k >= 1) { u.act = null; g.position.y = u.y || 0; }
   }
   if (u.talk > 0) { u.talk -= dt; mh = 1 + 2.4 * Math.abs(Math.sin(u.t * 15)); }
   hx += u.fold * .1;
-  head.rotation.set(hx, hy, hz); arms[1].rotation.set(...R); arms[0].rotation.set(...L); mouth.scale.set(mw, mh, 1);
+  head.rotation.set(hx, hy, hz); arms[1].rotation.set(...R); arms[0].rotation.set(...L); mouth.scale.set(mw, u.p.smile ? 1 + (mh - 1) * .3 : mh, 1);
   g.rotation.x = -.13 * u.fold;
   u.blink -= dt; const b = u.blink < .12 ? .1 : 1; if (u.blink < 0) u.blink = 2 + Math.random() * 3;
   for (const e of eyes) e.scale.y = b * (u.fold ? .65 : 1);
@@ -169,7 +234,6 @@ export function createScene(canvas) {
       s.a = n > 1 ? -sp + 2 * sp * i / (n - 1) : 0;
       const p = at(s.a, 1); const d = Math.hypot(p.x, p.z); p.multiplyScalar((d + .52) / d);
       s.g.position.set(p.x, 0, p.z); s.g.userData.y = 0; s.g.rotation.order = 'YXZ'; s.g.rotation.y = Math.atan2(-p.x, -p.z + (S.portrait ? 1.2 : 1.6)); s.g.scale.setScalar(S.portrait ? .84 : 1);
-      s.tv = Math.atan2(5 - p.x, -6 - p.z) - s.g.rotation.y; s.tv = Math.max(-1.25, Math.min(1.25, Math.atan2(Math.sin(s.tv), Math.cos(s.tv))));
     });
     props.clear();
     S.seats.forEach((s, i) => { if (S.portrait && Math.abs(s.a) > 1.5) return; const p = at(s.a + (s.a < 0 ? -1 : 1) * .22, .86); const gl = new T.Group(); gl.position.copy(p); cyl(gl, .1, .075, .26, new T.MeshStandardMaterial({ color: '#f0b429', transparent: true, opacity: .88, roughness: .2 }), 0, .13, 0, 12); cyl(gl, .102, .1, .06, '#fffbe8', 0, .28, 0, 12); props.add(gl); });
@@ -211,7 +275,7 @@ export function createScene(canvas) {
     bet(i, n, bb, ms) { if (S.bets[i]) play.remove(S.bets[i]); if (!n) { delete S.bets[i]; return; } const g = caps(n, bb); S.bets[i] = g; play.add(g); g.position.copy(i < 0 ? new T.Vector3(0, .1, S.rz + .8) : at(angle(i), .95, .1)); return move(g, betp(i), ms, .35); },
     async collect(pot, bb, ms) { const b = Object.values(S.bets); S.bets = {}; await Promise.all(b.map(g => move(g, potp(), ms, .2).then(() => play.remove(g)))); if (S.pot) play.remove(S.pot); S.pot = pot ? caps(pot, bb) : null; if (S.pot) { S.pot.position.copy(potp()); play.add(S.pot); } },
     async award(i, n, bb, ms) { const g = caps(n, bb); g.position.copy(potp()); play.add(g); if (S.pot) { play.remove(S.pot); S.pot = null; } await move(g, i < 0 ? new T.Vector3(0, .2, S.rz + 1.4) : at(angle(i), .95), ms, .6); play.remove(g); },
-    act(i, n, d = 1.6) { const s = S.seats[i]; if (s) s.g.userData.act = { n, d, k: 0, tv: s.tv }; },
+    act(i, n, d = 1.6) { const s = S.seats[i]; if (s) s.g.userData.act = { n, d, k: 0 }; },
     talk(i, d) { if (S.seats[i]) S.seats[i].g.userData.talk = d; },
     set(i, o) { if (S.seats[i]) Object.assign(S.seats[i].g.userData, o); },
     gone(i, now) { const g = S.seats[i].g; if (now) { g.visible = false; return; } return tween(700, k => { g.position.y = -2.6 * k * k; }).then(() => { g.visible = false; }); },
@@ -219,7 +283,7 @@ export function createScene(canvas) {
     screen(i, what) { if (what === 'bet') v.copy(betp(i)).setY(.35); else if (what === 'pot') v.copy(potp()).setY(.1); else { const g = S.seats[i].g; v.copy(g.position).setY(what === 'top' ? 2 * g.scale.x : .12); } v.project(cam); return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight]; },
     portraits(list) {
       const c = document.createElement('canvas'), r = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(224, 224, false);
-      const s = new T.Scene(), k = new T.PerspectiveCamera(24, 1, .1, 30); s.add(new T.HemisphereLight('#fff', '#a65', 2.2)); const l = new T.DirectionalLight('#ffe9c4', 2.4); l.position.set(-2, 4, 5); s.add(l); k.position.set(.5, 1.5, 5.2); k.lookAt(0, 1.38, 0);
+      const s = new T.Scene(), k = new T.PerspectiveCamera(24, 1, .1, 30); s.add(new T.HemisphereLight('#fff', '#a65', 2.2)); const l = new T.DirectionalLight('#ffe9c4', 2.4); l.position.set(-2, 4, 5); s.add(l); k.position.set(.5, 1.4, 5.7); k.lookAt(0, 1.18, 0);
       const out = {}; for (const p of list) { const g = person(p); g.rotation.y = -.12; pose(g, 0); s.add(g); r.render(s, k); out[p.id] = c.toDataURL(); s.remove(g); } r.dispose(); r.forceContextLoss(); return out;
     },
   };
