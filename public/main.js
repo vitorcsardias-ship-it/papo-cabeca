@@ -30,7 +30,11 @@ function buildTags() {
 function frame() {
   if (!G) return;
   const put = (e, [x, y]) => { const w = e.firstChild.offsetWidth / 2 + 4; x = Math.max(w, Math.min(innerWidth - w, x)); e.style.transform = `translate(${x}px,${y}px)`; };
-  tags.forEach((t, i) => { put(t.plate, sc.screen(i)); put(t.top, sc.screen(i, 'top')); if (t.bet.firstChild.firstChild) put(t.bet, sc.screen(i, 'bet')); });
+  const ocup = [], cabe = (e, [x, y]) => { // a aposta desce até não tapar nenhuma placa nem outra aposta
+    const w = e.firstChild.offsetWidth / 2, h = e.firstChild.offsetHeight; for (let n = 0; n < 4; n++) { const o = ocup.find(o => Math.abs(o[0] - x) < o[2] + w + 3 && y < o[1] + o[3] + 3 && o[1] < y + h + 3); if (!o) break; y = o[1] + o[3] + 4; } ocup.push([x, y, w, h]); put(e, [x, y]);
+  };
+  tags.forEach((t, i) => { let [x, y] = sc.screen(i); const w = t.plate.firstChild.offsetWidth / 2; put(t.plate, [x, y]); put(t.top, sc.screen(i, 'top')); ocup.push([Math.max(w + 4, Math.min(innerWidth - w - 4, x)), y, w, t.plate.firstChild.offsetHeight]); });
+  tags.forEach((t, i) => { if (t.bet.firstChild.firstChild) cabe(t.bet, sc.screen(i, 'bet')); });
   put(tags.me.bet, sc.screen(-1, 'bet')); put(potTag, sc.screen(0, 'pot'));
 }
 const line = (cls, s) => { const e = document.createElement('div'); e.className = cls; e.textContent = s; return e; };

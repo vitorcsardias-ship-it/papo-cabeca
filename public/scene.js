@@ -68,7 +68,7 @@ function move(o, to, ms, arc = .5, rot) {
 const capGeo = (() => { const s = new T.Shape(), n = 42; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, r = i & 1 ? .098 : .113; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(r, 0); } const g = new T.ExtrudeGeometry(s, { depth: .03, bevelEnabled: true, bevelSize: .012, bevelThickness: .014, bevelSegments: 2 }); g.rotateX(-Math.PI / 2); return g; })();
 // muitos cachinhos num desenho só; l = [x, y, z, raio]
 function curls(g, c, l) {
-  const m = new T.InstancedMesh(new T.IcosahedronGeometry(1, 2), M(c), l.length), k = new T.Matrix4();
+  const m = new T.InstancedMesh(new T.IcosahedronGeometry(1, l.length > 60 ? 1 : 2), M(c), l.length), k = new T.Matrix4();
   l.forEach(([x, y, z, r], i) => m.setMatrixAt(i, k.makeScale(r, r, r).setPosition(x, y, z)));
   m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); return m;
 }
@@ -105,8 +105,9 @@ function crown(n, seed, size, y0, lift, front = .56) {
 }
 // mechas: cada uma segue uma curva; amp e voltas fazem o cacho
 function strands(g, m, list) {
-  const P = [], I = [], N = 72, K = 5, up = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), t = new T.Vector3();
+  const P = [], I = [], K = 5, up = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), t = new T.Vector3();
   for (const { p, r, amp = 0, voltas = 0, fase = 0, ponta = .35 } of list) {
+    const N = Math.round(16 + voltas * 6);
     const c = new T.CatmullRomCurve3(p.map(v => new T.Vector3(...v))), q = []; for (let i = 0; i <= N; i++) { const f = i / N; c.getPoint(f, a); c.getTangent(f, t); up.set(0, 0, 1).cross(t).normalize(); b.crossVectors(t, up); const w = fase + f * voltas * 6.283, k = amp * step(0, .35, f); q.push(a.clone().addScaledVector(up, Math.cos(w) * k).addScaledVector(b, Math.sin(w) * k)); }
     const o = P.length / 3; for (let i = 0; i <= N; i++) { t.subVectors(q[Math.min(N, i + 1)], q[Math.max(0, i - 1)]).normalize(); up.set(.3, .1, 1).cross(t).normalize(); b.crossVectors(t, up); const f = i / N, k = r * (i === N ? .05 : 1 - (1 - ponta) * f ** 2.5); for (let j = 0; j < K; j++) { const w = j / K * 6.283; P.push(q[i].x + (up.x * Math.cos(w) + b.x * Math.sin(w)) * k, q[i].y + (up.y * Math.cos(w) + b.y * Math.sin(w)) * k, q[i].z + (up.z * Math.cos(w) + b.z * Math.sin(w)) * k); } }
     for (let i = 0; i < N; i++) for (let j = 0; j < K; j++) { const x = o + i * K + j, y = o + i * K + (j + 1) % K; I.push(x, y, x + K, y, y + K, x + K); }
