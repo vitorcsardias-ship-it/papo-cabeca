@@ -213,6 +213,7 @@ function pose(g, dt) {
       case 'mesa': R[0] += .55 * w; hx += .22 * w; hy += .3 * Math.sin(u.t * 9) * w; break;
       case 'aposta': R[0] += -.3 * w; break;
       case 'festa': if (u.p.style === 'joao') { to(-2.3, 0, -.5 + s * .05); hx -= .3 * w; hz += .16 * w; mh = 1 + 2 * w; break; } R = [-1.22 - 1.7 * w, 0, -.32 + .6 * w]; L = [-1.22 - 1.7 * w, 0, .32 - .6 * w]; g.position.y = u.y + Math.abs(Math.sin(u.t * 9)) * .13 * w; mh = 1 + 3 * w; break;
+      case 'truco': { const up = step(0, .28, k) * (1 - step(.4, .52, k)), bate = step(.42, .52, k) * (1 - step(.8, 1, k)); g.position.y = (u.y || 0) + .42 * up; R = [-1.22 - 1.75 * up + .45 * bate, 0, -.32 + .2 * up]; L = [-1.22 - 1.75 * up + .45 * bate, 0, .32 - .2 * up]; hx += -.28 * up + .2 * bate; mh = 1 + 3 * Math.min(1, up + bate); break; } // levanta e bate as duas mãos na mesa
       case 'triste': hx += .5 * w; break;
     }
     if (a.k >= 1) { u.act = null; g.position.y = u.y || 0; }
@@ -382,6 +383,10 @@ export function createScene(canvas, cen) {
     async collect(pot, bb, ms) { const b = Object.values(S.bets); S.bets = {}; await Promise.all(b.map(g => move(g, potp(), ms, .2).then(() => play.remove(g)))); if (S.pot) play.remove(S.pot); S.pot = pot ? caps(pot, bb) : null; if (S.pot) { S.pot.position.copy(potp()); play.add(S.pot); } },
     async award(i, n, bb, ms) { const g = caps(n, bb); g.position.copy(potp()); play.add(g); if (S.pot) { play.remove(S.pot); S.pot = null; } await move(g, i < 0 ? new T.Vector3(0, .2, S.rz + 1.4) : at(angle(i), .95), ms, .6); play.remove(g); },
     act(i, n, d = 1.6) { const s = S.seats[i]; if (s) s.g.userData.act = { n, d, k: 0 }; },
+    // câmera chega perto de alguém (-1 = meio da mesa) e volta sozinha; treme = pancada na mesa
+    foco(i, ms) { if (calm) return; const s = S.seats[i]; foc = { t: performance.now() + ms, p: s ? s.g.position.clone().setY(1.05) : new T.Vector3(0, .3, 0) }; },
+    solta() { if (foc) foc.t = 0; },
+    treme(ms, f) { if (!calm) tre = { t: performance.now(), ms, f }; },
     talk(i, d) { if (S.seats[i]) S.seats[i].g.userData.talk = d; },
     set(i, o) { if (S.seats[i]) Object.assign(S.seats[i].g.userData, o); },
     gone(i, now) { const g = S.seats[i].g; if (now) { g.visible = false; return; } return tween(700, k => { g.position.y = -2.6 * k * k; }).then(() => { g.visible = false; }); },
@@ -393,14 +398,16 @@ export function createScene(canvas, cen) {
       const out = {}; for (const p of list) { const g = person(p); g.rotation.y = -.12; pose(g, 0); s.add(g); r.render(s, k); out[p.id] = c.toDataURL(); s.remove(g); } r.dispose(); r.forceContextLoss(); return out;
     },
   };
-  let slow = 0, frames = 0, last = performance.now(), mx = 0, my = 0; const cur = new T.Vector3();
+  const lk = new T.Vector3(); let foc = null, fk = 0, tre = null; let slow = 0, frames = 0, last = performance.now(), mx = 0, my = 0; const cur = new T.Vector3();
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; } });
   R.setAnimationLoop(now => {
     const real = Math.min(.4, (now - last) / 1000), dt = Math.min(.05, real); last = now;
     for (const w of tweens) { w.t += real * 1000; const k = Math.min(1, w.t / w.ms); w.fn(k); if (k >= 1) { tweens.delete(w); w.r(); } }
     for (const s of S.seats) { const u = s.g.userData; u.look += ((u.lookTo || 0) - u.look) * Math.min(1, dt * 4); if (s.g.visible) pose(s.g, dt); }
     env.tick(now);
-    if (S.cam) { cur.copy(S.cam); if (!calm) { cur.x += mx * .7; cur.y -= my * .35; } if (cam.position.lengthSq() < .01) cam.position.copy(cur); cam.position.lerp(cur, Math.min(1, dt * 5)); cam.lookAt(S.look); }
+    fk += ((foc && now < foc.t ? 1 : 0) - fk) * Math.min(1, dt * 7);
+    if (S.cam) { cur.copy(S.cam); lk.copy(S.look); if (foc && fk > .002) { cur.lerp(foc.p, fk * .36); lk.lerp(foc.p, fk * .8); } if (!calm) { cur.x += mx * .7; cur.y -= my * .35; } if (cam.position.lengthSq() < .01) cam.position.copy(cur); cam.position.lerp(cur, Math.min(1, dt * (5 + fk * 6))); cam.lookAt(lk); }
+    if (tre) { const e = (now - tre.t) / tre.ms, k = e < 1 ? tre.f * (1 - Math.max(0, e)) ** 2 : 0; cam.rotateZ(Math.sin(now * .09) * k * .3); cam.rotateX(Math.sin(now * .11) * k * .22); play.position.y = props.position.y = Math.abs(Math.sin(now * .03)) * k * 1.4; if (e >= 1) tre = null; }
     S.onframe?.();
     if (q) post.begin(); else R.setRenderTarget(null);
     R.render(sc, cam);

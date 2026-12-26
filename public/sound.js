@@ -22,6 +22,8 @@ export function fx(n) {
   if (n === 'win') [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, t + i * .09, .35, .2, 'triangle'));
   if (n === 'lose') [392, 349, 294].forEach((f, i) => tone(f, t + i * .17, .3, .18, 'triangle'));
   if (n === 'trick') { tone(400, t, .25, .16, 'square', 900); }
+  if (n === 'truco') { tone(150, t, .5, .8, 'sine', 42); hiss(t, .22, .7, 500, .6); [0, .07, .14].forEach((d, i) => tone([196, 247, 294][i], t + d, .5, .13, 'sawtooth', [196, 247, 294][i] * 1.5)); hiss(t + .1, .7, .16, 1500, .5); }
+  if (n === 'festa') { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, t + i * .11, .4, .2, 'triangle')); for (let i = 0; i < 26; i++) hiss(t + .3 + i * .055 + Math.random() * .03, .05, .22, 1500 + Math.random() * 900, 1.5); }
   if (n === 'caught') { tone(880, t, .12, .22, 'square'); tone(880, t + .16, .22, .22, 'square', 500); }
 }
 // pagodinho: surdo, tamborim e cavaquinho

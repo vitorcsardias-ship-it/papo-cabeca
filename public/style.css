@@ -156,3 +156,20 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
  #naMesa.cheia .card{text-shadow:none;display:block;width:46px;height:60px;border-radius:6px}#naMesa.cheia .card b{font-size:23px;left:5px;top:4px}#naMesa.cheia .card i{font-size:24px;left:auto;right:5px;top:auto;bottom:4px}#naMesa.cheia .card em{display:none}
  #naMesa.cheia .vira{margin-right:6px}#naMesa.cheia .vira .card{outline:3px solid var(--y)}#naMesa.cheia .perde{opacity:.45}
 }
+
+/* truco gritado, festa do fim e plateia */
+#grito{position:fixed;left:50%;top:38%;z-index:4;pointer-events:none;opacity:0;font:400 clamp(64px,19vw,170px)/1 Shrikhand,Georgia,serif;color:var(--y);white-space:nowrap;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--r),0 12px 26px rgba(0,0,0,.6)}
+#grito[data-k="3"],#grito[data-k="4"]{color:#fff4d6}#grito.vai{animation:grito 1.35s both cubic-bezier(.2,1.5,.4,1)}
+@keyframes grito{0%{opacity:0;transform:translate(-50%,-50%) scale(2.6) rotate(-9deg)}16%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-6deg)}78%{opacity:1;transform:translate(-50%,-50%) scale(1.04) rotate(-6deg)}100%{opacity:0;transform:translate(-50%,-62%) scale(1.04) rotate(-6deg)}}
+#festa{position:fixed;inset:0;z-index:4;pointer-events:none;display:grid;align-items:end;justify-items:center;padding:14px;overflow:hidden}
+.quadro{background:var(--c);color:var(--ink);border-radius:14px;box-shadow:0 0 0 5px var(--r),0 14px 34px rgba(0,0,0,.6);padding:0 22px 16px;width:min(460px,100%);text-align:center;animation:sobeQ .5s both cubic-bezier(.2,1.4,.4,1)}.quadro h2{color:var(--r);font-size:clamp(24px,6.5vw,34px)}
+.fotos{display:flex;justify-content:center;gap:10px;margin:-46px 0 6px}.fotos img{width:88px;height:88px;border-radius:50%;background:var(--y);box-shadow:0 0 0 4px var(--r)}
+@keyframes sobeQ{from{transform:translateY(120%)}}
+.linhas{display:grid;gap:5px}.linhas>div{display:flex;justify-content:space-between;gap:12px;font-weight:500;text-align:left;border-top:2px dotted #c9b583;padding-top:5px}.linhas .v{font-weight:800;text-align:right}.quadro .linhas{margin-top:10px}
+.confete{position:absolute;inset:0}.confete i{position:absolute;top:-20px;width:10px;height:16px;border-radius:2px;animation:cai linear both}
+@keyframes cai{to{transform:translate(30px,105vh) rotate(var(--g))}}
+.placarF{grid-column:1/-1;background:var(--c);color:var(--ink);border-radius:12px;padding:10px 14px;display:grid;gap:8px}.placarF .tit{font-size:18px}
+#plateia{position:fixed;right:10px;top:62px;background:rgba(42,18,11,.85);border-radius:99px;padding:2px 12px;font-weight:700;font-size:14px}
+#reacoes{top:auto;bottom:calc(100% + 12px);flex-wrap:wrap;width:min(288px,calc(100vw - 86px));border-radius:16px;padding:6px;gap:4px;justify-content:center}#reacoes button.frase{width:auto;flex:1 1 46%;font-size:15px;background:var(--g2);padding:6px 8px;border-radius:8px}
+@media(max-height:560px){#reacoes{width:420px}#reacoes button.frase{flex:1 1 22%;font-size:13px;min-height:36px;height:36px}.quadro{padding-bottom:10px}.fotos{margin-top:-30px}.fotos img{width:60px;height:60px}.quadro h2{font-size:22px}}
+@media(prefers-reduced-motion:reduce){.confete{display:none}.quadro{animation:none}#grito.vai{animation:some 1.3s both}@keyframes some{0%,90%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-50%)}}}

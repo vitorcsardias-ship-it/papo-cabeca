@@ -6,11 +6,14 @@ const NAIPE = [3, 0, 2, 1]; // paus, ouros, copas, espadas: força do naipe na m
 const FIXAS = [5 * 4 + 1, 12 * 4 + 3, 5 * 4 + 2, 2 * 4]; // mineiro: 7 de ouros, ás de espadas, 7 de copas, 4 de paus
 export const MODES = {
   poker: { n: 'Poker', d: 'Texas Hold\'em valendo tampinha. Quem limpar a mesa ganha.' },
-  mineiro: { n: 'Truco Mineiro', truco: true, esc: [2, 4, 8, 10, 12], d: 'Manilhas fixas, mão vale 2. Vai até 12 pontos.' },
-  paulista: { n: 'Truco Paulista', truco: true, esc: [1, 3, 6, 9, 12], d: 'A vira escolhe a manilha, mão vale 1. Vai até 12 pontos.' },
+  mineiro: { n: 'Truco Mineiro', truco: true, esc: [2, 4, 8, 10, 12], d: 'Manilhas fixas, e a mão começa valendo 2.' },
+  paulista: { n: 'Truco Paulista', truco: true, esc: [1, 3, 6, 9, 12], d: 'A vira escolhe a manilha, e a mão começa valendo 1.' },
   capote: { n: 'Capote', d: 'Diga quantas vazas você faz e acerte. Errou, perde vida.' },
 };
 export const FIM = 12;
+// regras que a turma escolhe: p = pontos do truco, c = vale carta virada, v = vidas do capote (0 = conforme a mesa)
+export const PONTOS = [6, 12, 24], VIDAS = [3, 5, 7];
+export const regra = r => ({ p: PONTOS.includes(r?.p) ? r.p : FIM, c: r?.c !== false, v: VIDAS.includes(r?.v) ? r.v : 0 });
 export const manilha = vira => ORD[(ORD.indexOf(vira >> 2) + 1) % 10];
 // força da carta; vira = null no mineiro. De 20 para cima é manilha
 export const power = (c, vira) => { if (vira == null) { const k = FIXAS.indexOf(c); return k >= 0 ? 20 + k : ORD.indexOf(c >> 2); } return c >> 2 === manilha(vira) ? 20 + NAIPE[c & 3] : ORD.indexOf(c >> 2); };
@@ -29,18 +32,18 @@ class Base {
 }
 
 export class Truco extends Base {
-  constructor(ids, mode, R = Math.random) { super(ids, 0, R); this.mode = mode; this.esc = MODES[mode].esc; }
+  constructor(ids, mode, R = Math.random, reg) { super(ids, 0, R); const r = regra(reg); this.fim = r.p; this.cob = r.c; this.mode = mode; this.esc = MODES[mode].esc; }
   side(i) { return i % 2; }
   pts(s) { return this.p[s].stack; }
   // quem responde pela dupla: gente antes do computador
   voice(s) { const o = this.p.map((_, k) => (this.dealer + 1 + k) % this.p.length).filter(i => this.side(i) === s); return o.find(i => this.hum[i]) ?? o[0]; }
   start(d0, given) {
     this.dealer = d0 ?? this.after(this.dealer); this.give(3, this.mode === 'paulista', given); this.step = 0; this.last = -1; this.ask = null; this.win = null; this.turn = this.lead = this.after(this.dealer);
-    const lim = FIM - this.esc[0], a = [0, 1].map(s => this.pts(s) >= lim); this.ferro = a[0] && a[1]; this.quente = a[0] || a[1]; // mão de ferro; mão de onze (ou de dez)
+    const lim = this.fim - this.esc[0], a = [0, 1].map(s => this.pts(s) >= lim); this.ferro = a[0] && a[1]; this.quente = a[0] || a[1]; // mão de ferro; mão de onze (ou de dez)
     if (this.quente && !this.ferro) { this.phase = 'onze'; this.turn = this.voice(a[0] ? 0 : 1); } else this.phase = 'play';
   }
   get val() { return this.esc[this.step]; }
-  legal(i = this.turn) { const s = this.side(i), n = this.ask ? this.ask + 1 : this.step + 1; return { raise: !this.quente && this.phase !== 'onze' && this.last !== s && n < this.esc.length ? this.esc[n] : 0, hide: !this.ferro && this.tricks.length > 0 }; }
+  legal(i = this.turn) { const s = this.side(i), n = this.ask ? this.ask + 1 : this.step + 1; return { raise: !this.quente && this.phase !== 'onze' && this.last !== s && n < this.esc.length ? this.esc[n] : 0, hide: this.cob && !this.ferro && this.tricks.length > 0 }; }
   // play (c, escondida) | raise | yes | no
   act(type, c, h) {
     const i = this.turn, s = this.side(i), l = this.legal(i), r = { i, type, c, h: !!h, val: 0 };
@@ -62,14 +65,14 @@ export class Truco extends Base {
     if (n === 3) this.over(c >= 0 ? c : a);
     return w;
   }
-  finish() { const pts = this.win < 0 ? 0 : this.val; this.p.forEach((p, i) => { if (this.side(i) === this.win) p.stack = Math.min(FIM, p.stack + pts); }); this.phase = 'idle'; return { win: this.win, pts }; }
+  finish() { const pts = this.win < 0 ? 0 : this.val; this.p.forEach((p, i) => { if (this.side(i) === this.win) p.stack = Math.min(this.fim, p.stack + pts); }); this.phase = 'idle'; return { win: this.win, pts }; }
 }
 
 export const vidas = n => n > 3 ? 3 : 5; // mesa cheia já demora mais
 // 1, 2, 3, 4, 5, 4, 3, 2 cartas e volta
 export const cartasNaMao = h => { const m = (h - 1) % 8; return m < 5 ? m + 1 : 9 - m; };
 export class Capote extends Base {
-  constructor(ids, R = Math.random) { super(ids, vidas(ids.length), R); }
+  constructor(ids, R = Math.random, reg) { super(ids, regra(reg).v || vidas(ids.length), R); }
   start(d0, given, k = 1) {
     for (const p of this.p) { p.fold = p.stack <= 0; p.bid = null; p.made = 0; } const ok = p => !p.fold;
     this.dealer = d0 ?? this.after(this.dealer, ok); this.give(k, true, given); this.turn = this.lead = this.after(this.dealer, ok); this.phase = 'bid';
@@ -136,4 +139,4 @@ export function pensa(T, i, s, { R = Math.random, heat = 0, n = 50 } = {}) {
   const perde = T.tb.length && pw(c) < Math.max(...T.tb.map(x => x.h ? -1 : pw(x.c)));
   return { type: 'play', c, h: l.hide && !!perde && R() < .3 };
 }
-export const novaMesa = (mode, ids, R) => mode === 'capote' ? new Capote(ids, R) : new Truco(ids, mode, R);
+export const novaMesa = (mode, ids, R, reg) => mode === 'capote' ? new Capote(ids, R, reg) : new Truco(ids, mode, R, reg);
