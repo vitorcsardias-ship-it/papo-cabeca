@@ -1,7 +1,7 @@
 // Quem senta à mesa. firme = só joga com mão boa; bravo = gosta de aumentar; blefe = mente; pavio = cai em provocação
 export const PEOPLE = [
   { id: 'joao', n: 'João', firme: .85, bravo: .35, blefe: .1, pavio: .1, bio: 'João do Desce e Quebra. Só entra com mão boa.', tudo: 'Desce e quebra!',
-    tell: 'colar', tique: 'mexeu nos óculos', skin: '#b98058', hair: '#1a1210', shirt: '#f4f2ec', style: 'joao', largo: 1.3, face: [1.12, 1.0, 1.06], smile: 1.05, lid: .85, calca: '#3b4a63', curta: true, pe: '#22242a',
+    tell: 'barba', tique: 'coçou a barba', skin: '#c9946c', hair: '#1d1512', shirt: '#f4f2ec', style: 'joao', largo: 1.4, face: [1.06, 1, 1.04], smile: 1.12, lid: .95, calca: '#3b4a63', curta: true, pe: '#22242a',
     up: ['Aqui é sério, hein.', 'Bota mais uma rodada.', 'Essa eu esperei a noite toda.'], call: ['Tá bom, eu vejo.', 'Vou acompanhar.'], fold: ['Dessa eu tô fora.', 'Paciência é virtude.'], win: ['Quem espera sempre alcança.', 'Devagar e sempre.'], re: ['Nem ligo. Tô vendo o jogo.', 'Fala com a minha mão.'] },
   { id: 'fernanda', n: 'Fernanda', firme: .55, bravo: .8, blefe: .45, pavio: .2, bio: 'Faz conta de cabeça e pressiona quem hesita.',
     tell: 'colar', tique: 'mexeu no colar', skin: '#d8a07c', hair: '#15110f', shirt: '#f6f2e8', style: 'fernanda', calca: '#23242b', pe: '#c9a06a', um: -1, lid: .75,

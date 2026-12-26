@@ -58,19 +58,26 @@ function shell(n, seed, size, keep, grow = () => 1) {
 const slab = (g, pts, d, c, z = 0) => { const s = new T.Shape(); pts.forEach((p, i) => i ? p.length > 2 ? s.quadraticCurveTo(...p) : s.lineTo(...p) : s.moveTo(...p)); const e = new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 2 }); e.translate(0, 0, -d / 2); return add(g, e, c, 0, 0, z); };
 const ring = (g, r, t, c, x, y, z, rx = 0) => { const m = add(g, new T.TorusGeometry(r, t, 8, 30), c, x, y, z); m.rotation.x = rx; return m; };
 const SILVER = mat('#dfe5ea', { roughness: .25, metalness: .45 }), GOLD = mat('#f2b92c', { roughness: .3, metalness: .35 }), LENS = mat('#14161b', { roughness: .15 });
+// bloco arredondado: n maior = mais quadrado
+const blob = (a, b, c, n, seg = 40) => { const e = new T.SphereGeometry(1, seg, seg * .75 | 0), v = e.attributes.position; for (let i = 0; i < v.count; i++) { const x = v.getX(i), y = v.getY(i), z = v.getZ(i), k = (Math.abs(x / a) ** n + Math.abs(y / b) ** n + Math.abs(z / c) ** n) ** (-1 / n); v.setXYZ(i, x * k, y * k, z * k); } e.computeVertexNormals(); return e; };
+const step = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+function roundHead(head, p) {
+  const e = blob(.6, .6, .53, 2.5, 150), v = e.attributes.position, col = new Float32Array(v.count * 3), S = new T.Color(p.skin), H = new T.Color(p.hair), c = new T.Color();
+  for (let i = 0; i < v.count; i++) {
+    let x = v.getX(i), y = v.getY(i), z = v.getZ(i); const q = Math.abs(x), low = step(.05, -.35, y); x *= 1 + .13 * low; // bochecha cheia embaixo
+    const front = step(-.02, .3, z), line = .36 - .1 * step(.3, .5, q), top = step(line - .012, line + .012, y) , side = step(-.12, .34, y) * (1 - front) * .95;
+    const hair = Math.max(top * (.72 + .28 * step(.3, .42, y)), side);
+    const jaw = step(-.24 + .3 * step(.36, .56, q), -.34 + .3 * step(.36, .56, q), y) * step(-.12, .06, z), chin = step(.13, .05, Math.hypot(x, (y + .43) * 1.3)) * .25;
+    const beard = Math.min(.62, jaw * .36 + chin * front);
+    c.copy(S).lerp(H, Math.max(hair, beard)); col.set([c.r, c.g, c.b], i * 3); const up = 1 + .03 * top; v.setXYZ(i, x * up, y * up, z * up);
+  }
+  e.computeVertexNormals(); e.setAttribute('color', new T.BufferAttribute(col, 3)); add(head, e, mat('#ffffff', { vertexColors: true }), 0, .5, 0);
+}
 const HAIR = {
-  // rosto cheio, cabelo baixinho em degradê, bigode fino, barba rala e óculos escuros pendurados na gola
-  joao(g, head, h) {
-    const rala = '#7d543b', tubo = (q, pts, c, w) => add(head, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(([x, y, z]) => new T.Vector3(q * x, y, z))), 24, w, 8), c);
-    box(head, 1.175, .6, .98, '#7a523c', 0, .79, -.1, .28); box(head, 1.13, .5, .99, h, 0, .845, -.07, .24);
-    box(head, 1.23, .74, 1.0, g.userData.k, 0, .3, 0, .36); // rosto cheio
-    for (const q of [-1, 1]) {
-      tubo(q, [[.02, .318, .51], [.1, .322, .512], [.18, .295, .508], [.235, .255, .5]], '#4a3024', .017);
-      tubo(q, [[.59, .5, .12], [.603, .3, .14], [.57, .11, .17], [.45, .0, .24], [.24, -.03, .3], [-.02, -.035, .31]], rala, .045);
-    }
-    ball(head, .045, rala, 0, .055, .43, 1.3, .5, .5);
-    const o = new T.Group(); o.position.set(0, .2, .47); o.rotation.x = -.12; g.add(o);
-    for (const q of [-1, 1]) { box(o, .2, .13, .04, '#0b0c0f', q * .115, 0, 0, .04); box(o, .16, .09, .02, LENS, q * .115, 0, .02, .03); } box(o, .06, .03, .03, '#0b0c0f', 0, .03, 0, .01);
+  // rosto redondo; cabelo, degradê e barba são pintados na própria cabeça (ver roundHead)
+  joao(g, head) {
+    for (const q of [-1, 1]) add(head, new T.TubeGeometry(new T.CatmullRomCurve3([[.015, .312, .52], [.08, .322, .522], [.15, .302, .518], [.2, .268, .507]].map(([x, y, z]) => new T.Vector3(q * x, y, z))), 24, .016, 8), '#4a3024');
+    ring(g, .3, .035, '#e4e0d6', 0, .43, .05, 1.4);
   },
   // liso puxado para trás, rabo de cavalo no ombro e colar de concha
   fernanda(g, head, h) {
@@ -120,18 +127,18 @@ const HAIR = {
   },
 };
 export function person(p) {
-  const g = new T.Group(), head = new T.Group(), arms = [], k = p.skin, h = p.hair, L = p.largo || 1; g.userData.k = k;
-  const torso = box(g, 1.02 * L, 1.25, .62 * L, p.um ? k : p.shirt, 0, -.18, 0, .26 * L); if (p.largo) ball(g, .6, p.shirt, 0, -.38, .16, 1.08, .78, .82); // barriguinha
+  const g = new T.Group(), head = new T.Group(), arms = [], k = p.skin, h = p.hair, L = p.largo || 1; 
+  const torso = p.largo ? add(g, blob(.5 * L, .69, .43 * L, 2.5), p.shirt, 0, -.22, .04) : box(g, 1.02, 1.25, .62, p.um ? k : p.shirt, 0, -.18, 0, .26);
   if (p.um) slab(g, [[-.5 * p.um, -.8], [.5 * p.um, -.8], [.51 * p.um, .02], [-.12 * p.um, .4], [-.3 * p.um, .46], [-.5 * p.um, .46, -.52 * p.um, .22]], .62, p.shirt);
-  cyl(g, .17 * L * L, .2 * L * L, .3, k, 0, .48, 0);
+  cyl(g, .17 * L * 1.1, .2 * L * 1.1, .3, k, 0, .48, 0);
   if (p.polo) { for (const q of [-1, 1]) { const c = box(g, .3, .13, .07, p.polo, q * .17, .4, .3, .03); c.rotation.set(-.35, q * .3, q * .5); } box(g, .13, .5, .03, p.polo, 0, .08, .315, .01); for (const y of [.2, .04, -.12]) ball(g, .022, '#dfe3ea', 0, y, .335, 1, 1, .5); }
   head.position.set(0, .62, .04); g.add(head);
-  box(head, 1.16, 1.12, 1.02, k, 0, .5, 0, .42);
+  if (p.style === 'joao') roundHead(head, p); else box(head, 1.16, 1.12, 1.02, k, 0, .5, 0, .42);
   ball(head, .13, k, -.6, .46, 0, .6, 1, .8); ball(head, .13, k, .6, .46, 0, .6, 1, .8);
   ball(head, .1, new T.Color(k).offsetHSL(0, .05, -.05).getStyle(), 0, .4, .54, 1, .85, .9);
   const eyes = [-1, 1].map(s => { const e = new T.Group(); e.position.set(s * .23, .56, .49); head.add(e); ball(e, .115, '#fffdf6', 0, 0, 0, .9, 1.15, .4); ball(e, .062, '#1b1512', 0, -.005, .035, 1, 1.15, .5); ball(e, .018, '#ffffff', .02, .035, .07); if (p.lid) { const l = add(e, new T.SphereGeometry(.128, 20, 10, 0, 7, 0, p.lid), k); l.scale.set(.92, 1.13, .72); } return e; });
-  const brow = p.style === 'fernanda' || p.style === 'raissa' || p.style === 'ana' ? .045 : p.style === 'vitor' ? .05 : p.style === 'joao' ? .06 : .075;
-  const brows = [-1, 1].map(s => { const b = new T.Group(); b.position.set(s * .23, .76, .52); head.add(b); if (p.style === 'matheus' && s < 0) { box(b, .16, brow, .06, h, -.06, 0, 0, .025); box(b, .06, brow, .06, h, .095, 0, 0, .02); } else if (p.style === 'miguel') { const a = box(b, .17, .078, .06, h, s * -.05, -.012, 0, .035), c = box(b, .16, .055, .06, h, s * .085, -.012, 0, .026); a.rotation.z = s * .1; c.rotation.z = s * -.24; b.scale.x = 1.08; } else box(b, .26, brow, .06, h, 0, 0, 0, .022); return b; });
+  const brow = p.style === 'fernanda' || p.style === 'raissa' || p.style === 'ana' ? .045 : p.style === 'vitor' ? .05 : .075;
+  const brows = [-1, 1].map(s => { const b = new T.Group(); b.position.set(s * .23, .76, .52); head.add(b); if (p.style === 'matheus' && s < 0) { box(b, .16, brow, .06, h, -.06, 0, 0, .025); box(b, .06, brow, .06, h, .095, 0, 0, .02); } else if (p.style === 'joao') { const a = box(b, .15, .058, .06, h, s * -.045, .004, 0, .028), c = box(b, .13, .044, .06, h, s * .07, 0, 0, .021); a.rotation.z = s * .14; c.rotation.z = s * -.2; } else if (p.style === 'miguel') { const a = box(b, .17, .078, .06, h, s * -.05, -.012, 0, .035), c = box(b, .16, .055, .06, h, s * .085, -.012, 0, .026); a.rotation.z = s * .1; c.rotation.z = s * -.24; b.scale.x = 1.08; } else box(b, .26, brow, .06, h, 0, 0, 0, .022); return b; });
   let mouth;
   if (p.smile) { // sorriso aberto, com os dentes em cima
     mouth = new T.Group(); mouth.position.set(0, .235, .475); head.add(mouth); const w = .17 * p.smile, half = (r, d) => { const s = new T.Shape(); s.moveTo(-r, 0); s.quadraticCurveTo(0, -.035, r, 0); s.bezierCurveTo(r * .85, -d, -r * .85, -d, -r, 0); return new T.ExtrudeGeometry(s, { depth: .05, bevelEnabled: true, bevelSize: .012, bevelThickness: .01, bevelSegments: 2 }); };
@@ -147,7 +154,7 @@ export function person(p) {
     for (const z of [-.26, .26]) cyl(legs, .035, .045, 1.4, '#6d3a1c', s * .34, -.82, z - .02, 8);
   }
   cyl(legs, .5, .46, .12, '#8a4a24', 0, -.17, 0, 24); g.add(legs);
-  for (const s of [-1, 1]) { const a = new T.Group(), nu = p.bare || p.um; a.position.set(s * .53 * L, .2, .08); a.scale.set(L, 1, L); box(a, nu ? .23 : .27, .5, nu ? .24 : .28, nu ? k : p.shirt, 0, -.16, 0, .11); box(a, .2, .55, .2, k, 0, -.5, 0, .09); ball(a, .15, k, 0, -.82, 0); a.rotation.set(-1.22, 0, s * -.32); g.add(a); arms.push(a); }
+  for (const s of [-1, 1]) { const a = new T.Group(), nu = p.bare || p.um; a.position.set(s * (p.largo ? .47 * L : .53), .2, .08); a.scale.set(Math.min(L, 1.28), 1, Math.min(L, 1.28)); box(a, nu ? .23 : .27, .5, nu ? .24 : .28, nu ? k : p.shirt, 0, -.16, 0, .11); box(a, .2, .55, .2, k, 0, -.5, 0, .09); ball(a, .15, k, 0, -.82, 0); a.rotation.set(-1.22, 0, s * -.32); g.add(a); arms.push(a); }
   g.userData = { p, legs, head, arms, eyes, brows, mouth, torso, t: Math.random() * 9, blink: 2, act: null, mood: 0, talk: 0, fold: 0, look: 0 };
   return g;
 }
@@ -159,7 +166,8 @@ function pose(g, dt) {
     const a = u.act; a.k += dt / a.d; const k = Math.min(1, a.k), w = Math.min(1, Math.sin(Math.PI * k) * 2.2), s = Math.sin(u.t * 22);
     const to = (x, y, z) => { R = [-1.22 + (x + 1.22) * w, y * w, -.32 + (z + .32) * w]; };
     switch (a.n) {
-        case 'colar': to(-1.75, 0, -.95 + s * .05); hx += .16 * w; break;
+      case 'barba': to(-2.3 + s * .05, 0, -.62); hx += .06 * w; break;
+      case 'colar': to(-1.75, 0, -.95 + s * .05); hx += .16 * w; break;
       case 'batuca': R[0] += Math.max(0, s) * -.35 * w; L[0] += Math.max(0, -s) * -.35 * w; hz += s * .05 * w; break;
       case 'amendoim': to(-2.35 + Math.sin(k * 25) * .3, 0, -.6); mh = 1 + 2 * w * Math.abs(s); break;
       case 'tampinha': R[2] += Math.cos(u.t * 13) * .16 * w; R[0] += Math.sin(u.t * 13) * .12 * w; hx += .3 * w; break;
