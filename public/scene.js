@@ -1,6 +1,7 @@
 import * as T from './lib/three.js';
 import { VAL, SUIT } from './poker.js';
 import { createPost } from './post.js';
+import { praia } from './praia.js';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // tudo parece pintado à mão: manchas suaves presas ao objeto
 const NOISE = 'varying vec3 vPn; float h3(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); } float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }\n';
@@ -225,6 +226,13 @@ function pose(g, dt) {
   brows[0].rotation.z = -u.mood * .3; brows[1].rotation.z = u.mood * .3; brows.forEach(x => x.position.y = .76 + (u.mood < 0 ? .06 : 0));
 }
 
+function dog(g, x, y, z) {
+  const d = new T.Group(); d.position.set(x, y, z); d.rotation.y = -.5; g.add(d); const cc = mat('#b87432', { roughness: .9 });
+  ball(d, .5, cc, 0, .3, 0, 1.4, .62, .9); ball(d, .3, cc, .72, .28, .2, 1, .85, .9); ball(d, .15, '#dcb27c', .98, .22, .28); ball(d, .055, '#231712', 1.12, .25, .3); box(d, .1, .26, .2, '#8a5522', .68, .36, .46, .05); const tail = box(d, .5, .1, .1, cc, -.8, .2, .3, .05); tail.rotation.y = .6;
+  return d;
+}
+// tábuas pregadas lado a lado
+const plank = c => phys('#fff', { roughness: .72, map: tex(512, 512, (g, w) => { const r = dice(31), k = new T.Color(c); for (let i = 0; i < 8; i++) { const x = i * 64; g.fillStyle = '#' + k.clone().offsetHSL((r() - .5) * .02, 0, (r() - .5) * .1).getHexString(); g.fillRect(x, 0, 64, w); for (let j = 0; j < 16; j++) { g.strokeStyle = r() < .5 ? 'rgba(60,34,14,.16)' : 'rgba(255,240,210,.14)'; g.lineWidth = 1 + r() * 2; const q = x + 5 + r() * 54; g.beginPath(); g.moveTo(q, 0); g.bezierCurveTo(q + r() * 6, w / 3, q - r() * 6, w * .66, q, w); g.stroke(); } g.fillStyle = 'rgba(48,26,10,.7)'; g.fillRect(x, 0, 3, w); g.fillRect(x, r() * w, 64, 3); } }, [3, 2]) });
 // ---------- boteco de esquina, aberto para a rua ----------
 function bar(sc) {
   const g = new T.Group(); sc.add(g); const F = -2.3, Z = -6.4, X = -4.6; // X = lado aberto
@@ -269,30 +277,35 @@ function bar(sc) {
   for (const z of [-5.4, -4, -2.7]) { const q = new T.BufferGeometry(), a = [X, F + 6.1], b = [X, F + 1.2], d = [12, -4.1]; q.setAttribute('position', new T.Float32BufferAttribute([a[0], a[1], z, b[0], b[1], z, a[0] + d[0], a[1] + d[1], z, b[0] + d[0], b[1] + d[1], z], 3)); q.setAttribute('uv', new T.Float32BufferAttribute([0, 1, 0, 0, 1, 1, 1, 0], 2)); q.setIndex([0, 1, 2, 2, 1, 3]); const m = new T.Mesh(q, raio); m.renderOrder = 5; m.userData.ar = true; g.add(m); }
   const po = new T.BufferGeometry(), pp = [], pr = dice(77); for (let i = 0; i < 130; i++) pp.push(X + pr() * 9, F + 1 + pr() * 5, -5 + pr() * 7); po.setAttribute('position', new T.Float32BufferAttribute(pp, 3)); const poeira = new T.Points(po, new T.PointsMaterial({ color: new T.Color('#ffc987').multiplyScalar(1.6), size: .028, transparent: true, opacity: .55, depthWrite: false })); g.add(poeira);
   // caramelo dormindo
-  const d = new T.Group(); d.position.set(4.6, F, -3.2); d.rotation.y = -.5; g.add(d); const cc = mat('#b87432', { roughness: .9 });
-  ball(d, .5, cc, 0, .3, 0, 1.4, .62, .9); ball(d, .3, cc, .72, .28, .2, 1, .85, .9); ball(d, .15, '#dcb27c', .98, .22, .28); ball(d, .055, '#231712', 1.12, .25, .3); box(d, .1, .26, .2, '#8a5522', .68, .36, .46, .05); const tail = box(d, .5, .1, .1, cc, -.8, .2, .3, .05); tail.rotation.y = .6;
-  return { dog: d, raio, poeira };
+  const d = dog(g, 4.6, F, -3.2);
+  return { g, tick(now) { if (calm) return; d.children[0].scale.y = .62 + Math.sin(now / 900) * .025; raio.uniforms.t.value = now / 1000; poeira.position.set(Math.sin(now / 9000) * .4, Math.sin(now / 5200) * .15, 0); } };
 }
 
 // sala de luzes invisível: é ela que aparece nos reflexos do vidro, do metal e do verniz
-function room(R) {
+function room(R, mar) {
   const s = new T.Scene(), p = new T.PMREMGenerator(R), b = (c, k, w, h, d, x, y, z, side) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: side || T.FrontSide })); m.position.set(x, y, z); s.add(m); };
+  if (mar) { b('#9fd0de', .9, 20, 12, 20, 0, 2, 0, T.BackSide); b('#fff4dc', 11, 5, .2, 4, -3, 7.6, 3); b('#e9d3a4', .8, 19, .2, 19, 0, -3.8, 0); b('#39a7b0', 1, 19, 2.5, .2, 0, -1.5, -9.6); b('#ffffff', 5, .2, 5, 9, -9.7, 4, 2); const t = p.fromScene(s, .03).texture; p.dispose(); return t; }
   b('#5b4636', .55, 20, 12, 20, 0, 2, 0, T.BackSide); b('#ffe2b0', 14, 4, .2, 3, -2, 7.6, 2); b('#ffcf90', 6, .2, 3, 5, 9.6, 3, 2); b('#ffb060', 9, .2, 7, 12, -9.7, 2, 0); b('#ff6a3a', 4, 6, .5, .2, 0, 4, -9.6); b('#b8412f', .5, 19, .2, 19, 0, -3.8, 0);
   const t = p.fromScene(s, .03).texture; p.dispose(); return t;
 }
-export function createScene(canvas) {
+export function createScene(canvas, cen) {
   const R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.toneMapping = T.NeutralToneMapping; R.toneMappingExposure = 1.12;
   const post = createPost(R); let q = post.ok ? 3 : 0; try { q = Math.min(q, +(localStorage['papo.q'] ?? 3)); } catch { /* sem armazenamento */ } if (self.PAPO_Q != null) q = self.PAPO_Q;
-  const sc = new T.Scene(); sc.background = tex(8, 256, (c, w, h) => { const k = c.createLinearGradient(0, 0, 0, h); k.addColorStop(0, '#8fb0a6'); k.addColorStop(.45, '#f0cf8c'); k.addColorStop(1, '#f7ab54'); c.fillStyle = k; c.fillRect(0, 0, w, h); }); sc.environment = room(R); sc.environmentIntensity = .34;
-  const cam = new T.PerspectiveCamera(46, 1, .6, 120);
-  // sol baixo entrando pela rua, céu quente e um rebatido frio do fundo do bar
-  sc.fog = new T.Fog('#eeb068', 15, 95);
-  sc.add(new T.HemisphereLight('#ffe6c6', '#7a4a30', .85));
-  const key = new T.DirectionalLight('#ffc27a', 6.4); key.position.set(-14, 4.9, 5.2); key.target.position.set(0, 0, -1); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0006; key.shadow.normalBias = .03; key.shadow.radius = 5; Object.assign(key.shadow.camera, { left: -11, right: 11, top: 9, bottom: -7, near: 1, far: 34 }); sc.add(key, key.target);
-  const rimL = new T.DirectionalLight('#8cc0c4', 1.0); rimL.position.set(7, 4, 3); sc.add(rimL);
-  for (const [c, k, x, y, z] of [['#ffc07a', 9, 1, 3.4, -3.4], ['#ffb070', 9, 5.5, 2.4, -4.2], ['#ffd2a0', 15, -1.5, 2.6, 4.8]]) { const l = new T.PointLight(c, k, 11, 1.8); l.position.set(x, y, z); sc.add(l); }
-  const env = bar(sc);
+  const sc = new T.Scene(), cam = new T.PerspectiveCamera(46, 1, .6, 120), degrade = (...l) => tex(8, 256, (c, w, h) => { const k = c.createLinearGradient(0, 0, 0, h); l.forEach((x, i) => k.addColorStop(i / (l.length - 1), x)); c.fillStyle = k; c.fillRect(0, 0, w, h); });
+  // cada cenário traz o céu, a luz e o acabamento dele; só é montado quando alguém escolhe
+  const CEN = {
+    bar: { faz: bar, ceu: ['#8fb0a6', '#f0cf8c', '#f7ab54'], refl: .34, fog: ['#eeb068', 15, 95], hemi: ['#ffe6c6', '#7a4a30', .85], sol: ['#ffc27a', 6.4, -14, 4.9, 5.2], contra: ['#8cc0c4', 1, 7, 4, 3], lamp: 1, post: { brilho: 1, desf: .7, quente: .95 } }, // sol baixo entrando pela rua
+    praia: { faz: x => praia(x, { NOISE, mat, add, box, cyl, ball, tex, phys, wood, GLASS, glow, dice, chair, dog, plank, HAND, BODY, calm }), ceu: ['#3f9bd3', '#86c8e4', '#d3ecea'], refl: .3, fog: ['#bfe0e2', 55, 230], hemi: ['#dff1ff', '#c08a50', .95], sol: ['#ffeec8', 4.1, -10, 8.5, 7], contra: ['#ffd9a0', 1.1, 8, 4, -5], lamp: 0, post: { brilho: .1, desf: .22, quente: 1 } }, // manhã de sol
+  };
+  const hemi = new T.HemisphereLight(), key = new T.DirectionalLight(), rimL = new T.DirectionalLight(); key.target.position.set(0, 0, -1); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0006; key.shadow.normalBias = .03; key.shadow.radius = 5; Object.assign(key.shadow.camera, { left: -11, right: 11, top: 9, bottom: -7, near: 1, far: 34 }); sc.add(hemi, key, key.target, rimL);
+  const lamps = [['#ffc07a', 9, 1, 3.4, -3.4], ['#ffb070', 9, 5.5, 2.4, -4.2], ['#ffd2a0', 15, -1.5, 2.6, 4.8]].map(([c, k, x, y, z]) => { const l = new T.PointLight(c, k, 11, 1.8); l.position.set(x, y, z); l.userData.k = k; sc.add(l); return l; });
+  let env = null, qual = '';
+  function cenario(n) {
+    if (!CEN[n]) n = 'bar'; if (n === qual) return; qual = n; const c = CEN[n]; if (env) env.g.visible = false; c.env ??= c.faz(sc); env = c.env; env.g.visible = true;
+    sc.background = c.bg ??= degrade(...c.ceu); sc.environment = c.amb ??= room(R, n === 'praia'); sc.environmentIntensity = c.refl; sc.fog = new T.Fog(...c.fog);
+    hemi.color.set(c.hemi[0]); hemi.groundColor.set(c.hemi[1]); hemi.intensity = c.hemi[2]; for (const [l, d] of [[key, c.sol], [rimL, c.contra]]) { l.color.set(d[0]); l.intensity = d[1]; l.position.set(d[2], d[3], d[4]); } lamps.forEach(l => { l.intensity = l.userData.k * c.lamp; }); post.tom(c.post); if (S.cam) layout();
+  }
   const G = new T.Group(); sc.add(G);
   // mesa amarela de metal
   const table = new T.Group(); G.add(table);
@@ -303,6 +316,7 @@ export function createScene(canvas) {
   const props = new T.Group(), play = new T.Group(); G.add(props, play);
   const S = { seats: [], rx: 2.9, rz: 2.2, board: [], hole: {}, bets: {}, pot: null, K: 2, tb: [], ui: 200, portrait: false, pad: 0, onframe: null };
   const v = new T.Vector3();
+  cenario(cen);
   const lemon = new T.Group(); cyl(lemon, .15, .15, .07, '#3f9d3a', 0, .035, 0, 24); cyl(lemon, .125, .125, .075, '#d6ec8a', 0, .036, 0, 24); for (let i = 0; i < 3; i++) box(lemon, .24, .004, .012, '#f6ffd9', 0, .076, 0, .001).rotation.y = i * Math.PI / 3; lemon.visible = false; G.add(lemon);
 
   // lugar: ângulo 0 = de frente para quem joga; 180 = quem joga
@@ -322,7 +336,8 @@ export function createScene(canvas) {
     props.clear();
     S.seats.forEach((s, i) => { if (S.portrait && Math.abs(s.a) > 1.5) return; const p = at(s.a + (s.a < 0 ? -1 : 1) * .22, .86); const gl = new T.Group(); gl.position.copy(p); cyl(gl, .1, .075, .26, CHOPP, 0, .13, 0, 24); cyl(gl, .102, .1, .06, '#fffbe8', 0, .28, 0, 24); props.add(gl); });
     const bt = (x, z) => { const b = new T.Group(); b.position.set(x * S.rx, 0, z * S.rz); cyl(b, .13, .13, .5, GLASS('#6b320c'), 0, .25, 0, 28); cyl(b, .05, .13, .22, GLASS('#6b320c'), 0, .6, 0, 28); cyl(b, .05, .05, .18, GLASS('#6b320c'), 0, .79, 0, 20); cyl(b, .134, .134, .22, '#fff4d6', 0, .26, 0, 28); cyl(b, .1355, .1355, .07, '#c62d22', 0, .26, 0, 28); props.add(b); };
-    bt(-.42, -.6); if (!S.portrait) bt(-.52, -.52);
+    bt(-.42, -.6); if (!S.portrait && qual !== 'praia') bt(-.52, -.52);
+    if (qual === 'praia') { const c = new T.Group(); c.position.set(-.1 * S.rx, 0, -.74 * S.rz); c.scale.setScalar(.85); ball(c, .23, '#6fa03a', 0, .21, 0, 1, 1.05, 1); cyl(c, .13, .17, .06, '#f3efd8', 0, .42, 0, 18); const k = cyl(c, .014, .014, .42, '#e0402f', .05, .58, 0, 8); k.rotation.z = -.25; props.add(c); }
     const pr = new T.Group(); pr.position.set(.46 * S.rx, 0, -.58 * S.rz); cyl(pr, .3, .2, .08, '#f4f1e6', 0, .04, 0, 24); for (let i = 0; i < 16; i++) ball(pr, .05, '#c98b45', Math.cos(i * 2.4) * .05 * Math.sqrt(i), .1, Math.sin(i * 2.4) * .05 * Math.sqrt(i), 1.4, 1, 1); props.add(pr);
     // câmera: cabe a mesa inteira com as cabeças
     const fov = cam.fov * Math.PI / 180, need = S.rx + (S.portrait ? 1.2 : .72) - (S.pad ? .5 : 0);
@@ -349,7 +364,7 @@ export function createScene(canvas) {
   function caps(n, bb) { const g = new T.Group(); let c = Math.min(24, Math.max(1, Math.round(n / bb * 1.5))); const per = 6; for (let i = 0; i < c; i++) { const s = i / per | 0, m = add(g, capGeo, CC[(s * 3 + i) % 4], (s % 3 - (Math.min(3, Math.ceil(c / per)) - 1) / 2) * .27, i % per * .058, (s / 3 | 0) * .26); m.rotation.y = i; } return g; }
 
   const api = {
-    S, layout, tween, person,
+    S, layout, tween, person, cenario,
     seat(list) { S.seats.forEach(s => G.remove(s.g)); S.seats = list.map(p => { const g = person(p); G.add(g); return { g, a: 0 }; }); layout(); },
     clear() { play.clear(); S.board = []; S.tb = []; S.hole = {}; S.bets = {}; S.pot = null; },
     dealer(i) { S.dealer = i; lemon.visible = true; return move(lemon, lem(i), 350, .4); },
@@ -384,7 +399,7 @@ export function createScene(canvas) {
     const real = Math.min(.4, (now - last) / 1000), dt = Math.min(.05, real); last = now;
     for (const w of tweens) { w.t += real * 1000; const k = Math.min(1, w.t / w.ms); w.fn(k); if (k >= 1) { tweens.delete(w); w.r(); } }
     for (const s of S.seats) { const u = s.g.userData; u.look += ((u.lookTo || 0) - u.look) * Math.min(1, dt * 4); if (s.g.visible) pose(s.g, dt); }
-    if (!calm) { env.dog.children[0].scale.y = .62 + Math.sin(now / 900) * .025; env.raio.uniforms.t.value = now / 1000; env.poeira.position.set(Math.sin(now / 9000) * .4, Math.sin(now / 5200) * .15, 0); }
+    env.tick(now);
     if (S.cam) { cur.copy(S.cam); if (!calm) { cur.x += mx * .7; cur.y -= my * .35; } if (cam.position.lengthSq() < .01) cam.position.copy(cur); cam.position.lerp(cur, Math.min(1, dt * 5)); cam.lookAt(S.look); }
     S.onframe?.();
     if (q) post.begin(); else R.setRenderTarget(null);

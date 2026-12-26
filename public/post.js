@@ -23,12 +23,12 @@ export function createPost(R) {
     void main(){ vec3 c = g(vec2(0.)) * .25 + (g(vec2(1., 1.)) + g(vec2(-1., 1.)) + g(vec2(1., -1.)) + g(vec2(-1., -1.))) * .125 + (g(vec2(2., 0.)) + g(vec2(-2., 0.)) + g(vec2(0., 2.)) + g(vec2(0., -2.))) * .0625; gl_FragColor = vec4(c, 1.); }`);
   const mUp = pass({ t: null, b: null, s: new T.Vector2() }, `uniform sampler2D t, b; uniform vec2 s;
     void main(){ vec3 c = vec3(0.); for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) c += texture2D(t, v + vec2(x, y) * s).rgb * (x == 0 ? 2. : 1.) * (y == 0 ? 2. : 1.); gl_FragColor = vec4(mix(texture2D(b, v).rgb, c / 16., .6), 1.); }`);
-  const mEnd = pass({ t: main.texture, a: ao[1].texture, g: up[0].texture, f: down[0].texture, d: main.depthTexture, inv: mAO.uniforms.inv.value, focus: 9, useAO: 1, r: 1 }, DEPTH + `uniform sampler2D t, a, g, f; uniform float focus, useAO, r;
+  const mEnd = pass({ t: main.texture, a: ao[1].texture, g: up[0].texture, f: down[0].texture, d: main.depthTexture, inv: mAO.uniforms.inv.value, focus: 9, useAO: 1, r: 1, brilho: 1, desf: .7, quente: .95 }, DEPTH + `uniform sampler2D t, a, g, f; uniform float focus, useAO, r, brilho, desf, quente;
     vec3 neutral(vec3 c){ float x = min(c.r, min(c.g, c.b)), o = x < .08 ? x - 6.25 * x * x : .04; c -= o; float p = max(c.r, max(c.g, c.b)); if (p < .76) return c; float d2 = .24, np = 1. - d2 * d2 / (p + d2 - .76); c *= np / p; return mix(c, vec3(np), 1. - 1. / (.15 * (p - np) + 1.)); }
     void main(){
-      float z = -pos(v).z; vec3 c = texture2D(t, v).rgb; c = mix(c, texture2D(f, v).rgb, smoothstep(focus + 6., focus + 34., z) * .7);
+      float z = -pos(v).z; vec3 c = texture2D(t, v).rgb; c = mix(c, texture2D(f, v).rgb, smoothstep(focus + 6., focus + 34., z) * desf);
       if (useAO > .5) { float o = texture2D(a, v).r; c *= mix(vec3(.22, .1, .1), vec3(1.), o); }
-      c = mix(c, texture2D(g, v).rgb, .16); c += vec3(1., .5, .16) * .1 * exp(-length((v - vec2(-.02, .8)) * vec2(1.5, 1.3)) * 2.3); c = neutral(c * 1.24); c = mix(c, c * vec3(1.02, 1., .95), .7); c = max(c, 0.) ; c = mix(c, c * c * (3. - 2. * c), .16);
+      c = mix(c, texture2D(g, v).rgb, .16); c += vec3(1., .5, .16) * .1 * brilho * exp(-length((v - vec2(-.02, .8)) * vec2(1.5, 1.3)) * 2.3); c = neutral(c * 1.24); c = mix(c, c * vec3(1.02, 1., quente), .7); c = max(c, 0.) ; c = mix(c, c * c * (3. - 2. * c), .16);
       vec2 q = (v - .5) * vec2(min(r, 1.2), 1.); c *= 1. - .42 * smoothstep(.32, .85, length(q)); c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, 1.02);
       c = mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c));
       c += (fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) - .5) / 255.; gl_FragColor = vec4(c, 1.);
@@ -41,6 +41,7 @@ export function createPost(R) {
       main.setSize(w, h); ao.forEach(x => x.setSize(w >> 1, h >> 1)); let a = w, b = h; for (let i = 0; i < N; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); down[i].setSize(a, b); up[i].setSize(a, b); }
       mAO.uniforms.k.value = mEnd.uniforms.r.value = w / h; mBlur.uniforms.s.value.set(2 / w, 2 / h);
     },
+    tom(o) { for (const k in o) mEnd.uniforms[k].value = o[k]; },
     begin() { R.setRenderTarget(main); },
     end(cam, focus, q) {
       mAO.uniforms.inv.value.copy(cam.projectionMatrixInverse); mEnd.uniforms.focus.value = focus; mEnd.uniforms.useAO.value = q > 1 ? 1 : 0;

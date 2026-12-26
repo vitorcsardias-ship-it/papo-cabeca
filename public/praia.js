@@ -1,0 +1,96 @@
+// Cenário da praia: um boteco de madeira e palha com o mar no fundo. As ferramentas de desenho vêm de scene.js (kit).
+import * as T from './lib/three.js';
+export function praia(sc, { NOISE, mat, add, box, cyl, ball, tex, phys, wood, GLASS, glow, dice, chair, dog, plank, HAND, BODY, calm }) {
+  const g = new T.Group(); sc.add(g); const F = -2.3, A = F - .34, r = dice(23); // F = deck, A = areia
+  const off = m => { m.castShadow = false; return m; }, Vx = (...a) => new T.Vector3(...a);
+  const plane = (w, h, m, x, y, z, rx = 0, ry = 0) => { const p = new T.Mesh(new T.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.set(rx, ry, 0, 'YXZ'); p.receiveShadow = true; g.add(p); return p; };
+  const tubo = (pts, q, c, n = 20) => add(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => Vx(...p))), n, q, 7), c);
+  const muitos = (geo, m, l, sombra) => { const o = new T.InstancedMesh(geo, m, l.length), d = new T.Object3D(); l.forEach(([p, e, s], i) => { d.position.set(...p); d.rotation.set(...(e || [0, 0, 0]), 'YXZ'); d.scale.set(...(s || [1, 1, 1])); d.updateMatrix(); o.setMatrixAt(i, d.matrix); }); o.castShadow = !!sombra; o.receiveShadow = true; o.frustumCulled = false; g.add(o); return o; };
+
+  // céu com nuvens
+  const ceu = plane(320, 64, new T.MeshBasicMaterial({ fog: false, toneMapped: false, map: tex(2048, 512, (c, w, h) => {
+    const k = c.createLinearGradient(0, 0, 0, h); k.addColorStop(0, '#3f9bd3'); k.addColorStop(.55, '#86c8e4'); k.addColorStop(.86, '#d3ecea'); k.addColorStop(1, '#f3f0dc'); c.fillStyle = k; c.fillRect(0, 0, w, h); const q = dice(61);
+    for (let n = 0; n < 26; n++) { const x = q() * w, y = 175 + q() * 215, s = (.35 + q() * .75) * (1.25 - y / 640), L = 5 + q() * 8 | 0; for (const [cor, dy, e] of [['rgba(140,178,205,.5)', 9, 1.02], ['rgba(255,252,244,.92)', 0, 1]]) { const qq = dice(n * 37 + 11); c.fillStyle = cor; c.save(); c.beginPath(); c.rect(x - 400, y - 200, 800, 200 + 13 * s + dy * s); c.clip(); for (let i = 0; i < L; i++) { const t = L > 1 ? i / (L - 1) : .5, R = (18 + Math.sin(t * Math.PI) * 30 + qq() * 12) * s * e; c.beginPath(); c.arc(x + (t - .5) * L * 27 * s, y + dy * s - R * .35, R, 0, 7); c.fill(); } c.restore(); } }
+  }) }), 0, F + 30.5, -104); ceu.receiveShadow = false;
+
+  // morros e ilhas ao longe
+  const verde = (c, k) => { const m = mat(c, { roughness: 1 }); m.emissive.set('#7fb4bd'); m.emissiveIntensity = k; return m; }, mA = verde('#4a7d38', .08), mB = verde('#4f8a80', .25);
+  for (const [x, z, a, b, m] of [[-58, -84, 23, 13, mA], [-39, -88, 14, 21, mA], [-26, -90, 15, 8, mB], [50, -92, 26, 9, mB], [72, -88, 20, 17, mA], [17, -95, 8, 2.6, mB]]) { const e = new T.IcosahedronGeometry(1, 4), v = e.attributes.position, q = dice(Math.abs(x) + 3), f = q() * 9; for (let i = 0; i < v.count; i++) { const X = v.getX(i), Y = v.getY(i), Z = v.getZ(i), n = 1 + .07 * Math.sin(X * 5 + f) * Math.cos(Z * 4 + f) + .05 * Math.sin(Y * 9 + X * 7 + f); v.setXYZ(i, X * n, Y * n, Z * n); } e.computeVertexNormals(); off(add(g, e, m, x, A - .5, z)).scale.set(a, b, 6); }
+
+  // areia
+  const areia = c => { const q = dice(5), w = 512; c.fillStyle = '#ecd3a0'; c.fillRect(0, 0, w, w); for (let i = 0; i < 6500; i++) { c.fillStyle = q() < .5 ? 'rgba(150,110,60,.2)' : 'rgba(255,246,220,.4)'; const s = 1 + q() * 2; c.fillRect(q() * w, q() * w, s, s); } for (let i = 0; i < 70; i++) { const x = 30 + q() * 450, y = 30 + q() * 450; c.fillStyle = 'rgba(160,115,60,.26)'; c.beginPath(); c.ellipse(x, y, 10, 5, q() * 3, 0, 7); c.fill(); c.fillStyle = 'rgba(255,245,215,.35)'; c.beginPath(); c.ellipse(x, y + 5, 10, 3, 0, 0, 7); c.fill(); } };
+  plane(130, 44, mat('#fff', { roughness: .96, map: tex(512, 512, areia, [22, 8]) }), 0, A, -6, -Math.PI / 2);
+
+  // mar: cor muda com a profundidade, espuma vai e volta na beira
+  const mar = new T.ShaderMaterial({ transparent: true, uniforms: { t: { value: 3 } }, vertexShader: 'varying vec3 vPn; void main(){ vec4 p = modelMatrix * vec4(position, 1.); vPn = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: NOISE + `uniform float t;
+    void main(){
+      float x = vPn.x, z = vPn.z, beira = -13.2 + sin(x * .18) * .7 + sin(x * .07 + 1.) * 1.3 + n3(vec3(x * .6, 0., 2.)) * .8, vai = sin(t * .55 + x * .05) * .55, d = beira + vai - z;
+      float perto = smoothstep(60., 8., d), n = n3(vec3(x * .55, z * 1.7, t * .5)), m = n3(vec3(x * 1.7 + t * .3, z * 4.2, t * .7)), l = n3(vec3(x * .12, z * .45, t * .16));
+      vec3 c = mix(vec3(.38, .78, .7), vec3(.05, .56, .6), smoothstep(0., 7., d)); c = mix(c, vec3(.012, .27, .47), smoothstep(6., 42., d + l * 9.)); c = mix(c, vec3(.3, .62, .74), smoothstep(48., 84., d) * .8);
+      c *= 1. + ((n - .5) * .5 + (m - .5) * .3) * perto + (l - .5) * .3;
+      c += vec3(1., .95, .8) * smoothstep(.77, .86, m) * smoothstep(.45, .7, l) * .55 * smoothstep(3., 9., d) * smoothstep(75., 25., d);
+      float f = d * .62 + t * .42 + n3(vec3(x * .22, d * .1, 4.)) * 2.6, o = pow(.5 + .5 * sin(f), 9.) * smoothstep(1.4, 3., d) * smoothstep(17., 7., d) * smoothstep(.34, .6, n3(vec3(x * .3, floor(f / 6.2832), 1.)));
+      float e = smoothstep(1.3, .1, d + (m - .5) * 1.1) * smoothstep(-.12, .05, d); float esp = clamp(o * (.55 + n * .8) + e * (.65 + m * .5), 0., 1.);
+      c = mix(c, vec3(1., .99, .95), esp);
+      float a = d > 0. ? mix(.62, 1., smoothstep(0., 3., d)) : 0.; a = max(a, esp);
+      float seca = beira + .62 - z, molhado = smoothstep(-.5, .15, seca) * .42; if (d <= 0. && esp < .01) { c = vec3(.3, .19, .1); a = molhado; }
+      gl_FragColor = vec4(c, a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` });
+  const agua = plane(320, 92, mar, 0, A + .05, -57, -Math.PI / 2); agua.receiveShadow = false; agua.renderOrder = 1;
+
+  // coqueiros
+  const folha = (() => { const p = [], I = [], P = s => [0, .75 * Math.sin(s * 2.1) - 1.75 * s * s * s, 2.7 * s]; for (let i = 0; i < 17; i++) { const s = .06 + i / 17 * .94, b = P(s), c = P(Math.min(1, s + .062)), L = .82 * Math.sin(Math.PI * (.2 + s * .74)) + .12; for (const q of [-1, 1]) { const k = p.length / 3; p.push(...b, ...c, q * L, (b[1] + c[1]) / 2 - .34 * L - .05, b[2] + .5 * L); I.push(...(q > 0 ? [k, k + 1, k + 2] : [k, k + 2, k + 1])); } } for (let i = 0; i < 10; i++) { const a = P(i / 10), b = P((i + 1) / 10), k = p.length / 3, w = .035; p.push(-w, a[1], a[2], w, a[1], a[2], -w, b[1], b[2], w, b[1], b[2]); I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } const e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute(p, 3)); e.setIndex(I); e.computeVertexNormals(); return e; })();
+  const fV = ['#5d8f2f', '#7fa53a'].map(c => mat(c, { side: T.DoubleSide, roughness: .7, emissive: '#3c5a12', emissiveIntensity: .35 })), tronco = mat('#9a7550', { roughness: .95 }), copas = [];
+  const coqueiro = (x, z, h, inc, k, i) => { const pts = []; for (let j = 0; j <= 6; j++) { const s = j / 6; pts.push([x + inc * s * s, A + h * s, z]); } tubo(pts, .15 * k, tronco); for (let j = 1; j < 11; j++) { const s = j / 11; off(cyl(g, .165 * k, .15 * k, .05, '#7b5a3a', x + inc * s * s, A + h * s, z, 10)).rotation.z = -inc * 2 * s / h; }
+    const c = new T.Group(); c.position.set(x + inc, A + h, z); c.scale.setScalar(k); g.add(c); const m = new T.InstancedMesh(folha, fV[i % 2], 13), d = new T.Object3D(); for (let j = 0; j < 13; j++) { d.rotation.set(j > 8 ? -.5 : j % 2 * .28, j * 2.4 + i, 0, 'YXZ'); d.scale.setScalar(j > 8 ? .8 : .9 + r() * .25); d.updateMatrix(); m.setMatrixAt(j, d.matrix); } m.castShadow = true; m.frustumCulled = false; c.add(m); for (let j = 0; j < 5; j++) ball(c, .17, j % 2 ? '#6f8f2c' : '#8a6a34', Math.cos(j * 1.3) * .22, -.2 - j % 2 * .12, Math.sin(j * 1.3) * .22, 1, 1.15, 1); copas.push(c); };
+  coqueiro(-8.4, -9.6, 6.1, 1.5, 1, 0); coqueiro(-10.6, -12, 7.6, -1, 1.1, 1); coqueiro(2.4, -11.6, 6.9, 1.2, .95, 2); coqueiro(12, -11, 7.4, -1.3, 1.1, 3); coqueiro(9.6, -12.6, 8.4, .9, 1.05, 4);
+
+  // guarda-sóis, cadeiras e prancha na areia
+  const sol = (x, z, a, b, inc) => { const u = new T.Group(); u.position.set(x, A, z); u.rotation.z = inc; g.add(u); cyl(u, .035, .035, 2.7, '#f2ead6', 0, 1.35, 0, 8); const e = new T.ConeGeometry(1.45, .6, 12, 1, true).toNonIndexed(), v = e.attributes.position, cor = []; for (let i = 0; i < v.count; i += 3) { let sx = 0, sz = 0; for (let j = 0; j < 3; j++) { sx += v.getX(i + j); sz += v.getZ(i + j); } const c = new T.Color(Math.floor((Math.atan2(sz, sx) + 6.2832) / 6.2832 * 12) & 1 ? a : b); for (let j = 0; j < 3; j++) cor.push(c.r, c.g, c.b); } e.setAttribute('color', new T.Float32BufferAttribute(cor, 3)); e.computeVertexNormals(); add(u, e, mat('#fff', { vertexColors: true, side: T.DoubleSide, roughness: .8, emissive: '#fff', emissiveIntensity: .04 }), 0, 2.75, 0); ball(u, .06, '#f2ead6', 0, 3.07, 0);
+    for (const q of [-1, 1]) { const l = new T.Group(); l.position.set(q * .8, .2, .35); l.rotation.y = q * .25 + Math.PI; u.add(l); box(l, .62, .06, .8, a, 0, .1, 0, .02); const p = box(l, .62, .8, .06, a, 0, .45, .45, .02); p.rotation.x = .45; for (const s of [-1, 1]) box(l, .05, .34, .85, '#f2ead6', s * .33, .05, 0, .02); } };
+  sol(-4.3, -10.6, '#e0402f', '#fff3da', .1); sol(-.9, -11.4, '#f2b51d', '#1f8fa6', -.08); sol(5.6, -11, '#fff3da', '#2f9e6b', .06); sol(-12.5, -9, '#1f7fb0', '#fff3da', .1);
+  const prancha = new T.Group(); prancha.position.set(-6.2, A + 1.35, -6.6); prancha.rotation.set(-.12, .35, .12); g.add(prancha); ball(prancha, 1, phys('#fff6e2', { roughness: .25, clearcoat: .8 }), 0, 0, 0, .34, 1.55, .06); box(prancha, .06, 2.7, .02, '#d8402e', 0, 0, .062, .005); box(prancha, .5, .1, .02, '#1f8fa6', 0, .5, .058, .005); box(prancha, .5, .1, .02, '#1f8fa6', 0, .3, .06, .005);
+
+  // jangada, barco de pesca e gaivotas
+  const boia = [], jang = (x, z, k, cor) => { const b = new T.Group(); b.position.set(x, A, z); b.scale.setScalar(k); g.add(b); for (let i = 0; i < 5; i++) { const c = off(cyl(b, .14, .14, 4, '#a8743f', 0, .12, (i - 2) * .27, 8)); c.rotation.z = Math.PI / 2; } off(cyl(b, .05, .07, 4.4, '#7a5230', .7, 2.2, 0, 8)); const s = new T.Shape(); s.moveTo(.6, 4.3); s.quadraticCurveTo(-.9, 2.4, -2.3, 1); s.quadraticCurveTo(-.8, .55, .65, .6); off(add(b, new T.ShapeGeometry(s, 10), mat(cor, { side: T.DoubleSide, roughness: .8, emissive: cor, emissiveIntensity: .25 }))); boia.push(b); return b; };
+  jang(-9, -31, 1.25, '#fff4dc'); jang(8.5, -44, 1.3, '#f0842c').rotation.y = .5; jang(-2.5, -58, 1.3, '#fff4dc').rotation.y = -.4;
+  { const b = new T.Group(); b.position.set(2.9, A + .1, -24); b.rotation.y = -.45; g.add(b); const e = new T.SphereGeometry(1, 24, 12, 0, 6.2832, Math.PI / 2, Math.PI / 2); off(add(b, e, mat('#1f7fa0', { side: T.DoubleSide }), 0, .55, 0)).scale.set(2, .8, .75); const t = off(add(b, new T.TorusGeometry(1, .06, 6, 40), '#f2b51d', 0, .56, 0)); t.rotation.x = Math.PI / 2; t.scale.set(2, .75, 1); off(box(b, .9, .8, .8, '#fff3da', -.4, .85, 0, .06)); off(box(b, 1.1, .1, 1, '#d8402e', -.4, 1.3, 0, .03)); off(box(b, 1.1, .3, .82, '#1b3f55', -.4, 1, .01, .02)); boia.push(b); }
+  const gaiv = new T.Group(); g.add(gaiv); { const e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute([0, 0, .12, 0, 0, -.12, -.55, .24, 0, -.55, .24, 0, -.5, .24, -.12, -1.2, .06, -.1, 0, 0, .12, .55, .24, 0, 0, 0, -.12, .55, .24, 0, 1.2, .06, -.1, .5, .24, -.12], 3)); const m = new T.MeshBasicMaterial({ color: '#fbfaf2', side: T.DoubleSide }); for (const [x, y, z] of [[-9, 5.4, -34], [-6.8, 6.1, -36], [-11.4, 6.6, -37], [7, 5.8, -33]]) { const b = new T.Mesh(e, m); b.position.set(x, y, z); b.rotation.x = .3; gaiv.add(b); } }
+
+  // deck de tábuas, com degrau para a areia
+  const tabua = plank('#b98a58'); plane(17, 14, tabua, 2.4, F, 1.4, -Math.PI / 2); box(g, 17.1, .34, .16, wood('#8a5f38'), 2.4, F - .17, -5.6, .03); box(g, .16, .34, 14, wood('#8a5f38'), -6.1, F - .17, 1.4, .03); box(g, 2.6, .16, .7, wood('#a4774a'), -2.6, F - .26, -6, .03);
+  // colunas de tronco com corda, vigas de bambu e teto de palha
+  const tr = wood('#8d6238'), corda = mat('#d9bd86', { roughness: 1 }), palha = mat('#c39a55', { roughness: 1 }), palhaE = mat('#9a7238', { roughness: 1 });
+  for (const [x, z] of [[-5.7, -5.2], [3.1, -5.2], [10.4, -5.2]]) { cyl(g, .17, .2, 7.2, tr, x, F + 3.6, z, 14); for (let i = 0; i < 7; i++) off(cyl(g, .205, .205, .055, corda, x, F + 5.35 + i * .06, z, 14)); }
+  const viga = (x, y, z, L, rz) => { const v = cyl(g, .13, .13, L, tr, x, y, z, 12); if (rz) v.rotation.z = Math.PI / 2; else v.rotation.x = Math.PI / 2; off(v); }; viga(2.4, F + 6.85, -5.2, 17.4, 1); viga(2.4, F + 7.3, -2.6, 17.4, 1); viga(-5.7, F + 6.85, 1, 13); viga(3.1, F + 6.95, 1, 13);
+  const forro = off(plane(18.4, 14.6, mat('#fff', { side: T.DoubleSide, roughness: 1, map: tex(512, 512, (c, w) => { c.fillStyle = '#7d5a2c'; c.fillRect(0, 0, w, w); const q = dice(9); for (let i = 0; i < 2600; i++) { c.strokeStyle = ['rgba(214,176,104,.5)', 'rgba(84,56,22,.5)', 'rgba(168,126,62,.6)'][q() * 3 | 0]; c.lineWidth = 1 + q() * 2; const x = q() * w, y = q() * w; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (q() - .5) * 16, y + 40 + q() * 50); c.stroke(); } }, [5, 4]) }), 2.4, F + 7.7, 1.4, Math.PI / 2 - .1)); forro.receiveShadow = false;
+  const fio = new T.ConeGeometry(.055, 1, 5); fio.rotateX(Math.PI); const beiral = (n, f) => Array.from({ length: n }, (_, i) => f(i / (n - 1)));
+  for (const [m, q, y] of [[palhaE, 230, .1], [palha, 260, 0]]) { muitos(fio, m, beiral(q, s => { const h = .75 + r() * .55; return [[-6.6 + s * 18, F + 7 + y - h / 2 + .4, -5.75 + r() * .3 - y], [r() * .2 - .3, r() * 3, (r() - .5) * .3], [1.5, h, 1.2]]; })); muitos(fio, m, beiral(q * .6 | 0, s => { const h = .75 + r() * .55; return [[-6.5 - r() * .3, F + 7 + y - h / 2 + .4, -5.8 + s * 13], [(r() - .5) * .3, 0, -.25 - r() * .2], [1.2, h, 1.5]]; })); }
+
+  // varal de lâmpadas coloridas
+  const lf = []; for (let i = 0; i <= 90; i++) { const x = -5.6 + i / 90 * 15.8; lf.push([x, F + 6.35 - Math.sin((i % 30) / 30 * Math.PI) * .5, -4.6]); } off(tubo(lf, .014, '#2b2018', 200)); const lam = ['#ffcf70', '#ff7a55', '#7fe0c8', '#ffe9a0'].map(c => glow(c, 2.2)); for (let i = 3; i < 90; i += 6) off(ball(g, .08, lam[i / 3 % 4 | 0], lf[i][0], lf[i][1] - .13, lf[i][2], 1, 1.2, 1));
+  // placa em forma de prancha, pendurada na viga
+  const sh = new T.Shape(); sh.moveTo(-2.15, 0); sh.bezierCurveTo(-1.6, .66, 1, .62, 2.15, .1); sh.quadraticCurveTo(2.25, 0, 2.15, -.1); sh.bezierCurveTo(1, -.62, -1.6, -.66, -2.15, 0); const px = .55, py = F + 5.35, pz = -5.02;
+  off(add(g, new T.ExtrudeGeometry(sh, { depth: .07, bevelEnabled: true, bevelSize: .05, bevelThickness: .03, bevelSegments: 3, curveSegments: 24 }), wood('#8a5a30'), px, py, pz - .1)); const fr = new T.ShapeGeometry(sh, 24), uv = fr.attributes.uv, ps = fr.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i) / 4.5 + .5, ps.getY(i) / 1.2 + .5);
+  off(add(g, fr, phys('#fff', { roughness: .4, clearcoat: .5, map: tex(1125, 300, (c, w, h) => { c.fillStyle = '#fff2d6'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f8fa6'; c.fillRect(0, h - 62, w, 14); c.fillStyle = '#f2b51d'; c.fillRect(0, h - 48, w, 48); c.textAlign = 'center'; c.font = '128px ' + HAND; c.fillStyle = '#1b5f7a'; c.fillText('Papo Cabeça', w / 2 + 6, 186); c.fillStyle = '#d8402e'; c.fillText('Papo Cabeça', w / 2, 180); }) }), px, py, pz + .012)); for (const q of [-1.35, 1.35]) off(tubo([[px + q, py + .45, pz], [px + q, F + 6.8, pz - .1]], .022, corda, 2));
+
+  // quiosque: balcão de bambu, tábuas pintadas, bebidas e frutas
+  const K = 7, pint = plank('#2a9aa0'); plane(6.6, 6.4, pint, K, F + 3.2, -6.35, 0); const bam = phys('#d6b063', { roughness: .5, clearcoat: .3 }), no = mat('#a87f3d'); muitos(new T.CylinderGeometry(.1, .1, 2, 10), bam, beiral(31, s => [[K - 3 + s * 6, F + 1, -4.45]]), true); for (const y of [.5, 1.35]) muitos(new T.CylinderGeometry(.112, .112, .05, 10), no, beiral(31, s => [[K - 3 + s * 6, F + y + (s * 30 % 3) * .1, -4.45]])); box(g, 6.6, .14, 1.4, wood('#9a6233'), K, F + 2.1, -4.95, .05);
+  const cs = ['#3c7a3c', '#c7541c', '#e0a52e', '#b03024', '#f0e4c0', '#2c6f98']; for (const y of [3.5, 4.55]) { box(g, 4.6, .09, .44, wood('#8a5a30'), K + .3, F + y, -6.1, .02); for (let i = 0; i < 14; i++) { const c = GLASS(cs[(i * 5 + y * 2 | 0) % 6]); cyl(g, .1, .1, .5, c, K - 1.75 + i * .315, F + y + .3, -6.1, 12); cyl(g, .035, .06, .22, c, K - 1.75 + i * .315, F + y + .64, -6.1, 8); } }
+  for (let i = 0; i < 6; i++) ball(g, .24, '#6fa03a', K - 2.55 + (i % 3) * .46 + (i > 2 ? .2 : 0), F + (i > 2 ? 2.72 : 2.4), -4.95 + (i > 2 ? .02 : 0), 1, 1.08, 1); for (const x of [.1, .75]) { const y = F + 2.17; ball(g, .2, '#d99a2b', K + x, y + .26, -4.8, 1, 1.35, 1); for (let i = 0; i < 9; i++) { const l = add(g, new T.ConeGeometry(.05, .45, 5), '#5f8f35', K + x + Math.cos(i * 2.4) * .07, y + .66, -4.8 + Math.sin(i * 2.4) * .07); l.rotation.set(Math.sin(i * 2.4) * .5, 0, -Math.cos(i * 2.4) * .5); } }
+  const isop = phys('#f4f6f2', { roughness: .6 }); box(g, 1, .62, .7, isop, K + 2, F + 2.48, -4.9, .06); box(g, 1.06, .14, .76, '#d8402e', K + 2, F + 2.84, -4.9, .05);
+  const lou = [3.95, F + 3.2, -4.98]; off(box(g, 1.42, 1.72, .08, wood('#8a5a30'), lou[0], lou[1], lou[2], .03)); off(plane(1.28, 1.58, mat('#fff', { roughness: .95, map: tex(320, 395, (c, W, H) => { c.fillStyle = '#20403c'; c.fillRect(0, 0, W, H); c.fillStyle = '#f7efd6'; c.textAlign = 'center'; ['Hoje tem', 'Água de coco  8', 'Camarão  35', 'Queijo coalho  10', 'Picolé  6'].forEach((l, i) => { c.font = i ? '600 33px ' + BODY : '46px ' + HAND; c.fillText(l, W / 2, 62 + i * 74); }); }) }), lou[0], lou[1], lou[2] + .05));
+  for (const x of [K - 1.9, K, K + 1.9]) { cyl(g, .34, .3, .1, wood('#a4774a'), x, F + 1.35, -3.7, 18); cyl(g, .05, .05, 1.3, tr, x, F + .67, -3.7, 8); cyl(g, .26, .28, .06, tr, x, F + .03, -3.7, 14); }
+
+  const vazia = new T.Group(); vazia.position.set(-5, F + 1.32, -3.6); vazia.rotation.y = .9; chair(vazia); g.add(vazia); const cao = dog(g, 4.6, F, -2.9);
+  // caranguejo que passeia pelo deck
+  const car = new T.Group(); car.position.set(-4, F + .1, -4.9); car.scale.setScalar(1.25); g.add(car); ball(car, .16, '#d8482c', 0, .08, 0, 1.3, .7, .9); for (const q of [-1, 1]) { ball(car, .075, '#e55b38', q * .27, .13, .12, 1.1, .8, .8); cyl(car, .012, .012, .1, '#d8482c', q * .06, .21, .08, 6); ball(car, .03, '#1a1412', q * .06, .27, .08); for (let i = 0; i < 3; i++) box(car, .16, .025, .025, '#c23d24', q * .24, .03, -.1 + i * .07, .01).rotation.z = q * -.5; }
+
+  return { g, tick(now) {
+    if (calm) return; const t = now / 1000; mar.uniforms.t.value = t % 3600; copas.forEach((c, i) => { c.rotation.set(Math.sin(t * .7 + i) * .03, 0, Math.sin(t * .9 + i * 2) * .045); }); boia.forEach((b, i) => { b.position.y = A + .06 + Math.sin(t * .9 + i * 2) * .09; b.rotation.z = Math.sin(t * .7 + i) * .035; }); ceu.position.x = Math.sin(t / 60) * 6;
+    gaiv.position.set(Math.sin(t * .09) * 9, Math.sin(t * .5) * .4, 0); gaiv.children.forEach((b, i) => { b.scale.y = Math.sin(t * 5 + i * 1.7) * .8 + .5; }); cao.children[0].scale.y = .62 + Math.sin(t * 1.1) * .025;
+    const c = (t * .05) % 2, ida = c < 1 ? c : 2 - c; car.position.x = -4.6 + ida * 5 + Math.sin(t * .8) * .2; car.position.y = F + .1 + Math.abs(Math.sin(t * 13)) * .012;
+  } };
+}
