@@ -349,7 +349,7 @@ export function createScene(canvas, cen) {
   const CHOPP = phys('#f5ad1c', { transparent: true, opacity: .9, roughness: .06, clearcoat: 1, clearcoatRoughness: .03, emissive: '#7a3c00', emissiveIntensity: .35, envMapIntensity: 1.6 });
   const props = new T.Group(), play = new T.Group(), copos = new T.Group(); G.add(props, play, copos);
   const VIDRO = phys('#dfeee9', { transparent: true, opacity: .13, roughness: .1, envMapIntensity: .3, depthWrite: false }), PINGA = phys('#a83c04', { roughness: .35, envMapIntensity: .3, emissive: '#7a2600', emissiveIntensity: .3 }), ARO = phys('#f4fbf8', { roughness: .2 }), aroG = new T.TorusGeometry(.112, .011, 8, 24);
-  const S = { seats: [], rx: 2.9, rz: 2.2, board: [], hole: {}, bets: {}, pot: null, K: 2, tb: [], doses: {}, tonto: 0, cai: 0, pinga: false, ui: 200, portrait: false, pad: 0, onframe: null };
+  const S = { seats: [], rx: 2.9, rz: 2.2, board: [], hole: {}, bets: {}, pot: null, K: 2, tb: [], doses: {}, tonto: 0, cai: 0, pinga: false, ui: 200, portrait: false, pad: 0, lado: 0, perto: false, onframe: null };
   const v = new T.Vector3();
   cenario(cen);
   const lemon = new T.Group(); cyl(lemon, .15, .15, .07, '#3f9d3a', 0, .035, 0, 24); cyl(lemon, .125, .125, .075, '#d6ec8a', 0, .036, 0, 24); for (let i = 0; i < 3; i++) box(lemon, .24, .004, .012, '#f6ffd9', 0, .076, 0, .001).rotation.y = i * Math.PI / 3; lemon.visible = false; G.add(lemon);
@@ -375,10 +375,12 @@ export function createScene(canvas, cen) {
     if (qual === 'praia') { const c = new T.Group(); c.position.set(-.1 * S.rx, 0, -.74 * S.rz); c.scale.setScalar(.85); ball(c, .23, '#6fa03a', 0, .21, 0, 1, 1.05, 1); cyl(c, .13, .17, .06, '#f3efd8', 0, .42, 0, 18); const k = cyl(c, .014, .014, .42, '#e0402f', .05, .58, 0, 8); k.rotation.z = -.25; props.add(c); }
     const pr = new T.Group(); pr.position.set(.46 * S.rx, 0, -.58 * S.rz); cyl(pr, .3, .2, .08, '#f4f1e6', 0, .04, 0, 24); for (let i = 0; i < 16; i++) ball(pr, .05, '#c98b45', Math.cos(i * 2.4) * .05 * Math.sqrt(i), .1, Math.sin(i * 2.4) * .05 * Math.sqrt(i), 1.4, 1, 1); props.add(pr);
     // câmera: cabe a mesa inteira com as cabeças
-    const fov = cam.fov * Math.PI / 180, need = S.rx + (S.portrait ? 1.2 : .72) - (S.pad ? .5 : 0);
+    const la = (w - S.lado) / (h * vis), fov = cam.fov * Math.PI / 180, need = S.rx + (S.portrait ? 1.2 : .72) - (S.lado ? -.35 : S.pad ? .5 : 0);
     const dir = new T.Vector3(S.pad ? .1 : .05, S.portrait ? .52 : .42, 1).normalize(), look = new T.Vector3(0, S.portrait ? .45 : .66, S.portrait ? -.1 : -.3);
-    const dist = Math.max(S.pad ? 5.6 : S.portrait ? 7.2 : 6.3, need / (Math.tan(fov / 2) * asp)) / vis;
-    cam.aspect = w / h; S.cam = look.clone().addScaledVector(dir, dist * 1.02); S.look = look; cam.setViewOffset(w, h, 0, (ui - S.pad) / 2, w, h);
+    const dist = Math.max(S.pad ? 5.6 : S.portrait ? 7.2 : 6.3, need / (Math.tan(fov / 2) * la)) / vis;
+    cam.aspect = w / h; S.cam = look.clone().addScaledVector(dir, dist * 1.02); S.look = look;
+    if (S.pad && S.perto && n) { const g = S.seats[0].g, k = g.scale.x; look.set(0, 1.02 * k, g.position.z); S.cam = look.clone().addScaledVector(new T.Vector3(.16, .1, 1).normalize(), Math.max(3.9, 1.15 / (Math.tan(fov / 2) * la)) * k / vis); } // de perto na escolha do personagem
+    cam.setViewOffset(w, h, -S.lado / 2, (ui - S.pad) / 2, w, h);
     cam.updateProjectionMatrix(); place();
   }
   const far = (i, o) => { const a = angle(i); return a < 0 ? a + o : a - o; }; // desvia para o fundo, longe das cartas da mesa

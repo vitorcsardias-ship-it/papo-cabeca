@@ -124,12 +124,6 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
 #topo button,#lado button,#acoes button,#mesa #bReage,#reacoes{background:#3a1c0e;box-shadow:0 3px 0 #1c0b04}#acoes button{border-radius:6px}#acoes .no{background:var(--r)}#eu img{background:#6b3a1c;border-radius:8px}
 :root{--g:#34180c;--g2:#5b2f18}#painel{background:rgba(52,24,12,.996)}#topo button.txt,.ic{background:#3a1c0e}
 
-/* escolha do jogo */
-#jogos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 14px}
-#jogos button{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:center;align-content:start;text-align:left;background:var(--g2);padding:10px;border-radius:6px}
-#jogos b{font:400 20px/1.05 Shrikhand,Georgia,serif}#jogos small{grid-column:1/-1;font-weight:500;font-size:14px;line-height:1.25;margin-top:6px}
-#jogos .card{width:34px;height:44px;border-radius:5px;box-shadow:none}#jogos .card b{font:800 18px/1 "Baloo 2",sans-serif;left:4px;top:3px}#jogos .card i{left:auto;right:4px;top:auto;bottom:3px;font-size:19px}#jogos .card em{display:none}
-#jogos [aria-checked=true]{background:var(--y);color:var(--ink)}
 /* placar e cartas do truco e do capote */
 #tento{position:fixed;left:10px;top:62px;background:#f6ead0;color:#2a1610;border-radius:4px;box-shadow:2px 3px 0 rgba(42,16,6,.75);padding:5px 12px;font-weight:800;font-size:17px;line-height:1.2;display:grid;grid-template-columns:auto auto auto;gap:0 10px;align-items:center}
 #tento b{font-size:24px;color:#a3271a;font-variant-numeric:tabular-nums}#tento small{grid-column:1/-1;font-weight:700;font-size:14px}
@@ -140,7 +134,7 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
 #acoes .dica{align-self:center;flex:0 1 auto;font-weight:700}#acoes .on{background:var(--c);color:var(--ink)}
 #acoes .pal{flex:1 1 0;max-width:90px;font-size:22px}
 [data-modo=vaza] #aviso{top:96px}
-@media(max-width:620px){#jogos{grid-template-columns:repeat(2,minmax(0,1fr))}#jogos b{font-size:18px}#jogos small{font-size:13px}#cartas[data-n="3"],#cartas[data-n="4"],#cartas[data-n="5"]{min-width:0}#cartas:not([data-n="2"]) .card{width:66px;height:98px}#cartas:not([data-n="2"]) .card b{font-size:27px;left:6px;top:5px}#cartas:not([data-n="2"]) .card i{font-size:21px;left:6px;top:32px}#cartas:not([data-n="2"]) .card em{font-size:32px;bottom:18px}#cartas[data-n="4"] .card+.card{margin-left:-28px}#cartas[data-n="5"] .card+.card{margin-left:-34px}#tento{font-size:15px;padding:4px 9px}#tento b{font-size:20px}}
+@media(max-width:620px){#cartas[data-n="3"],#cartas[data-n="4"],#cartas[data-n="5"]{min-width:0}#cartas:not([data-n="2"]) .card{width:66px;height:98px}#cartas:not([data-n="2"]) .card b{font-size:27px;left:6px;top:5px}#cartas:not([data-n="2"]) .card i{font-size:21px;left:6px;top:32px}#cartas:not([data-n="2"]) .card em{font-size:32px;bottom:18px}#cartas[data-n="4"] .card+.card{margin-left:-28px}#cartas[data-n="5"] .card+.card{margin-left:-34px}#tento{font-size:15px;padding:4px 9px}#tento b{font-size:20px}}
 @media(max-height:560px) and (min-width:621px){#jogos small{display:none}#tento{top:58px;font-size:14px;padding:3px 9px}#tento b{font-size:18px}[data-modo=vaza] #aviso{top:8px}}
 #naMesa{display:none}
 @media(max-width:620px),(max-height:560px){
@@ -192,3 +186,32 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
 #grito.longo{white-space:normal;text-align:center;width:min(94vw,1000px);line-height:.95}
 
 @media(max-width:620px),(max-height:560px){#naMesa .jg1{min-width:36px}}
+
+/* menu de jogo: uma coisa por vez, com a cena aparecendo */
+#painel{background:linear-gradient(rgba(38,16,6,0),rgba(38,16,6,.86) 34px,rgba(30,12,5,.95));border:0;padding:40px 18px max(18px,env(safe-area-inset-bottom));max-height:66vh}
+#painel h2{font-size:28px;color:var(--y);text-shadow:2px 2px 0 #1c0b04}
+[data-t=inicio]{display:grid;gap:10px}
+#bAmigos,#bSolo,#bCont{font:400 24px/1.1 Shrikhand,Georgia,serif;min-height:60px;text-align:left;padding:10px 22px;border-radius:8px;box-shadow:0 5px 0 #1c0b04;transition:translate .12s}
+#bAmigos{background:var(--y);color:#8d1b13;font-size:28px;min-height:70px;box-shadow:0 5px 0 #9a5f0a}#bCont{background:var(--r)}#bSolo{background:#5b2f18}
+#painel button:not(:disabled):active{translate:0 3px}
+@media(hover:hover){#bAmigos:hover,#bSolo:hover,#bCont:hover{translate:8px 0}}
+#bQuem{display:flex;align-items:center;gap:12px;text-align:left;padding:2px 4px;margin-top:4px}#bQuem img{width:58px;height:58px;border-radius:50%;background:#6b3a1c;box-shadow:0 0 0 3px var(--y)}
+#bQuem span{flex:1}#bQuem small{display:block;font-weight:500;font-size:14px}#bQuem b{font-size:21px}#bQuem em{font-style:normal;color:var(--y);text-decoration:underline;text-underline-offset:4px}
+#rede{margin:0;font-size:15px;line-height:1.3}#placar{margin:0}
+#jogos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 12px}
+#jogos button{position:relative;aspect-ratio:5/7;padding:0 4px;background:#fffdf4;color:#1d1a2a;border-radius:9px;box-shadow:0 4px 0 #1c0b04;display:grid;place-items:center;text-align:center;transition:translate .15s,rotate .15s}
+#jogos b{font:400 clamp(14px,3.9vw,18px)/1.05 Shrikhand,Georgia,serif;margin-top:22px;overflow-wrap:normal}#jogos i{position:absolute;left:7px;top:6px;font:800 21px/1 "Baloo 2",sans-serif}
+#jogos [data-k=capote]{color:#c0231a}#jogos [aria-checked=true]{translate:0 -10px;rotate:-2deg;box-shadow:0 0 0 4px var(--y),0 14px 14px rgba(0,0,0,.45)}
+#jD{font-weight:700;min-height:2.8em}.ops{gap:10px 20px;margin:8px 0 4px}.seg{flex-wrap:wrap}.seg button,.ops2 button{border-radius:8px}#regD{font-size:14px;line-height:1.3;margin-top:4px}
+#painel>div>.go,#escolha .go{position:static;background:none;padding:0;margin:14px 0 0}.go button{border-radius:8px;box-shadow:0 4px 0 #1c0b04}.volta:not(.sim){background:#5b2f18;flex:0 1 34%!important}
+#gente{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0 10px}#gente button{background:rgba(91,47,24,.75);border-radius:10px}#gente img{max-width:74px}#gente [aria-checked=true]{background:var(--y)}
+#online .jg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:10px}
+@media(min-width:700px) and (orientation:landscape){
+ #menu{width:clamp(360px,37vw,500px);background:linear-gradient(90deg,rgba(34,13,5,.95),rgba(34,13,5,.86) 72%,rgba(34,13,5,0));justify-content:center;gap:clamp(14px,4vh,40px)}
+ #placa{flex:none;align-self:flex-start;margin:0 0 0 28px;padding:12px 22px 10px}#placa h1{font-size:clamp(28px,3.6vw,46px);white-space:nowrap}#painel{background:none;max-height:none;overflow:auto;padding:8px 14% 14px 28px}
+ #menu:not([data-t=inicio]) #placa{display:none}#menu:not([data-t=inicio]) #painel{padding-block:24px}
+}
+@media(orientation:landscape) and (max-height:560px){#menu{gap:8px}#placa{padding:4px 20px}#placa h1{font-size:28px}[data-t=inicio]{gap:7px}#bAmigos,#bSolo,#bCont{min-height:44px;font-size:19px;padding:6px 16px}#bQuem img{width:40px;height:40px}#rede{display:none}#painel h2{font-size:21px}#menu:not([data-t=inicio]) #painel{padding-block:10px}#jogos{margin:14px 0 6px;gap:7px}#jogos button{aspect-ratio:1}#jogos i{font-size:15px;top:4px;left:5px}#jogos b{font-size:12px;margin-top:16px}#jD{font-size:14px;min-height:0;line-height:1.25}#painel .seg button{min-height:38px;padding:4px 9px;font-size:14px}.ops{gap:6px}.ops .seg{flex-wrap:nowrap}#escolha .go{margin-top:8px}#gente{gap:5px;margin:8px 0}#gente img{max-width:46px}#gente button{min-height:0;padding:2px}.nome{font-size:0;gap:0}.nome input{font-size:16px;min-height:40px}}
+#online #onL{grid-template-columns:repeat(2,minmax(0,1fr))}#online .quem{padding:5px 10px 5px 6px;gap:8px;line-height:1.2;border-radius:10px}#online .quem img{width:44px;height:44px}#online .quem.vaga{min-height:54px;padding-left:12px;box-shadow:inset 0 0 0 2px #7a4a2a;opacity:.8}#onL .placarF{grid-column:1/-1}
+.lk button{flex:1;min-height:52px;font-size:18px}details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--y);padding:10px 0;min-height:44px}
+#gentes .quem{flex-wrap:nowrap}#painel>#online>.go{position:sticky;bottom:-18px;z-index:1;margin:10px 0 -18px;padding:8px 0 20px;background:linear-gradient(90deg,#241007 70%,rgba(36,16,7,.6))}
