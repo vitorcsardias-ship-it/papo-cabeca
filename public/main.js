@@ -49,7 +49,7 @@ function frame() {
     const w = e.firstChild.offsetWidth / 2, h = e.firstChild.offsetHeight; for (let n = 0; n < 4; n++) { const o = ocup.find(o => Math.abs(o[0] - x) < o[2] + w + 3 && y < o[1] + o[3] + 3 && o[1] < y + h + 3); if (!o) break; y = o[1] + o[3] + 4; } ocup.push([x, y, w, h]); put(e, [x, y]);
   };
   // o que está preso no alto da tela: placar e faixa das cartas. O nome desvia para baixo
-  const FIXO = ['tento', 'naMesa'].map(k => { const e = $(k), r = e.hidden ? null : e.getBoundingClientRect(); return r && r.width && r.top < 110 ? { x: r.left + r.width / 2, w: r.width / 2, b: r.bottom } : null; }).filter(Boolean);
+  const FIXO = ['tento'].map(k => { const e = $(k), r = e.hidden ? null : e.getBoundingClientRect(); return r && r.width && r.top < 110 ? { x: r.left + r.width / 2, w: r.width / 2, b: r.bottom } : null; }).filter(Boolean);
   // o nome fica em cima da cabeça, nunca na mesa; se duas placas se encostam, a de trás sobe
   const nomes = tags.map((t, i) => { const [x, y] = sc.screen(i, 'top'), w = t.plate.firstChild.offsetWidth / 2, h = t.plate.firstChild.offsetHeight; return { t, w, h, x: Math.max(w + 4, Math.min(innerWidth - w - 4, x)), y: y - h }; }).sort((a, b) => b.y - a.y);
   nomes.forEach((a, k) => { if (a.w) for (let n = 0; n < 4; n++) { const o = nomes.slice(0, k).find(o => o.w && Math.abs(o.x - a.x) < o.w + a.w + 3 && a.y < o.y + o.h + 3 && o.y < a.y + a.h + 3); if (!o) break; a.y = o.y - a.h - 4; } for (const o of FIXO) if (Math.abs(o.x - a.x) < o.w + a.w + 4 && a.y < o.b + 4) a.y = o.b + 4; a.y = Math.max(50, a.y); put(a.t.plate, [a.x, a.y]); put(a.t.top, [a.x, a.y - 4]); });
@@ -71,7 +71,6 @@ function draw() {
   $('euFichas').textContent = me.allin && G.live ? 'Tudo na mesa' : me.stack;
   $('cartas').innerHTML = me.cards.map(c => cardEl(c, 'button')).join(''); $('cartas').classList.toggle('fold', me.fold);
   $('mao').textContent = G.espia ? 'Você está assistindo. Entra na próxima partida, ou antes se abrir lugar.' : !G.in[0] ? 'Suas tampinhas acabaram. Agora é só assistir.' : !me.cards.length ? '' : me.fold ? 'Você correu desta mão.' : handName(score([...me.cards, ...t.board])) + (G.nextCard != null ? `. Próxima na mesa: ${VAL[G.nextCard >> 2]}${SUIT[G.nextCard & 3]}` : '');
-  const nm = $('naMesa'); nm.hidden = !G.live || !t.board.length; nm.classList.add('cheia'); nm.replaceChildren(...t.board.map(c => { const e = line('jg1', ''); e.innerHTML = cardEl(c, 'span'); return e; }));
   if (!G.deadline) $('info').textContent = `Mão ${G.hand}, blinds ${t.sb}/${t.bb}`;
   const my = G.live && t.phase === 'bet' && t.turn === 0 && G.input;
   $('bMut').hidden = !G.mut; $('bMut').textContent = `Mutreta (${G.m[0]})`; $('bMut').disabled = !my || G.busy || !G.m[0] || G.used[0]; $('bPapo').disabled = G.espia || G.taunted || (!ONLINE() && (!G.live || me.fold));
@@ -89,12 +88,12 @@ function tique(i) {
 // role: solo = contra o computador | host = esta aba comanda a mesa online | guest = repete o que a mesa manda
 const nameOf = i => G.nm?.[i] || BY[G.ids[i]].n;
 // segundos por jogada na mesa online; quem abre a mesa escolhe
-const TURNS = [10, 15, 20], turnOk = n => TURNS.includes(n) ? n : 20, ONLINE = () => G && G.role !== 'solo';
+const TURNS = [10, 15, 20], turnOk = n => TURNS.includes(n) ? n : 20, tempo = (g, n) => MO(g) === 'poker' ? turnOk(n) : 10, ONLINE = () => G && G.role !== 'solo';
 function sit(s) {
   run++; skip = false; const mode = MO(s.mode), t = mode === 'poker' ? new Table(s.ids, START) : novaMesa(mode, s.ids, undefined, s.reg); s.stacks?.forEach((x, i) => t.p[i].stack = x); t.dealer = s.dealer ?? Math.random() * s.ids.length | 0; const d0 = s.d0;
   onde = CENAS.includes(s.cen) ? s.cen : s.role === 'guest' ? onde : sorteia();
   if (O) { O.fim = null; if (O.quer) { O.quer = false; O.room.presence({ rv: null }).catch(() => {}); } } $('festa').hidden = true; sc.solta();
-  G = { mode, reg: regra(s.reg), espia: !!s.espia, est: s.est || s.ids.map(() => ({ g: 0, t: 0, c: 0, z: 0, x: 0 })), cen: onde, d0, gid: s.gid, extra: s.extra || [], turn: turnOk(s.turn), role: s.role || 'solo', who: s.who || [], nm: s.nm || null, rot: s.rot || 0, ids: s.ids, t, hand: s.hand || 0, mut: s.mut, m: s.m || s.ids.map(() => 1), notes: s.notes || {}, in: t.p.map(p => TR(mode) || p.stack > 0), open: {}, used: {}, live: false, pot: 0, n: 0, pos: 0 };
+  G = { mode, reg: regra(s.reg), espia: !!s.espia, est: s.est || s.ids.map(() => ({ g: 0, t: 0, c: 0, z: 0, x: 0 })), cen: onde, d0, gid: s.gid, extra: s.extra || [], turn: tempo(mode, s.turn), role: s.role || 'solo', who: s.who || [], nm: s.nm || null, rot: s.rot || 0, ids: s.ids, t, hand: s.hand || 0, mut: s.mut, m: s.m || s.ids.map(() => 1), notes: s.notes || {}, in: t.p.map(p => TR(mode) || p.stack > 0), open: {}, used: {}, live: false, pot: 0, n: 0, pos: 0 };
   if (dlg.open) dlg.close();
   document.body.dataset.modo = mode === 'poker' ? 'poker' : 'vaza'; $('tento').hidden = mode === 'poker'; sc.S.K = 2; $('cartas').dataset.n = 2; $('bReage').hidden = $('lado').hidden = G.espia; $('reacoes').hidden = true;
   sc.cenario(onde); sc.clear(); sc.doses(null); sc.S.pinga = mode === 'capote'; sc.seat(s.ids.slice(1).map(id => BY[id])); G.in.forEach((x, i) => { if (i && !x) (mode === 'capote' ? sc.capota : sc.gone)(i - 1, true); }); if (VZ()) V.pinga();
@@ -143,7 +142,7 @@ async function hand() {
   }
   await end();
 }
-const onTurn = () => { const i = G.t.turn; sc.lookAt(i - 1); G.deadline = ONLINE() && (!i || G.who[i]) ? Date.now() + G.turn * 1000 : 0; draw(); };
+const onTurn = () => { const i = G.t.turn; sc.lookAt(i - 1); G.deadline = (ONLINE() || VZ()) && !(!i && G.espia) && (!i || G.who[i]) ? Date.now() + G.turn * 1000 : 0; draw(); };
 // Distribui na tela; mine = minhas duas cartas
 async function begin(mineCards, up) {
   const t = G.t, plays = t.p.map(p => !p.fold); G.live = true;
@@ -331,12 +330,12 @@ function takeover() {
   if (G && done && (G.live || G.pos < l.ev.length) && (O.tries = (O.tries | 0) + 1) < 12) { O.lost = Date.now() - 4000; return; } // espera a mão terminar na tela
   O.tries = O.pend = 0; O.ep++; O.said = '';
   if (!l || !G) { // sala de espera
-    const info = O.info; if (info) { opt.mode = MO(info.g); opt.reg = regra(info.rg); setN(info.n); opt.bots = !!info.bots; opt.turn = turnOk(info.turn); }
+    const info = O.info; if (info) { opt.mode = MO(info.g); opt.reg = regra(info.rg); setN(info.n); opt.bots = !!info.bots; if (opt.mode === 'poker') opt.turn = turnOk(info.turn); }
     const my = O.seats?.find(x => x[0] === O.me); if (my) opt.me = my[1]; O.host = null; O.list = []; O.last = null; tellMe(); hostSync(); return;
   }
   const s0 = l.hd.w.indexOf(O.me), h = l.hd, n = h.ids.length, rot = a => a.map((_, i) => a[(i + s0) % n]), keepNow = done && !G.live;
   const stacks = keepNow ? G.t.p.map(p => p.stack) : rot(h.st), m = keepNow ? G.m.slice() : rot(h.m), who = rot(h.w).map(p => p && p !== O.me ? O.book.get(p) || null : null), d = (h.d - s0 + n) % n;
-  opt.me = h.ids[s0]; opt.mode = MO(h.g); opt.reg = regra(h.rg); setN(n - 1); opt.turn = turnOk(h.tt); if (opt.mode === 'poker') opt.mut = !!h.mut; opt.bots = O.info ? !!O.info.bots : opt.bots;
+  opt.me = h.ids[s0]; opt.mode = MO(h.g); opt.reg = regra(h.rg); setN(n - 1); if (opt.mode === 'poker') opt.turn = turnOk(h.tt); if (opt.mode === 'poker') opt.mut = !!h.mut; opt.bots = O.info ? !!O.info.bots : opt.bots;
   O.host = null; O.last = null; O.list = who.filter(w => w && live(w.peer)).map(w => ({ ...w, want: w.ch, ch: rot(h.ids)[who.indexOf(w)] }));
   token(1); sign(O.list.length + 1, 1, who.slice(1).some((w, i) => !w && (TR(h.g) || stacks[i + 1])) ? 1 : 0);
   sit({ mode: h.g, cen: h.cn, reg: h.rg, est: G.est, role: 'host', ids: rot(h.ids), nm: rot(names(h)), who, stacks, m, mut: !!h.mut, turn: h.tt, hand: keepNow ? h.h : h.h - 1, dealer: d, d0: keepNow ? undefined : d, gid: Math.random().toString(36).slice(2, 7), extra: [[0, keepNow ? 'Agora eu cuido da mesa.' : 'Recomeça a mão! Agora eu cuido da mesa.']] });
@@ -516,7 +515,10 @@ async function play(e) {
     await champion(i); toWait(); }
 }
 function askMe() { if (VZ()) return V.askMe(); G.asked = G.n; const n = G.n; openInput(a => { O.room.presence({ act: { k: G.key, n, t: a.type, to: a.to || 0 } }).catch(() => {}); $('acoes').replaceChildren(line('', 'Jogada enviada')); }); }
-setInterval(() => { if (!G?.deadline || !G.live) return; const i = G.t.turn, s = Math.max(0, Math.ceil((G.deadline - Date.now()) / 1000)); $('info').textContent = i || G.espia ? `Vez de ${nameOf(i)}, ${s}s` : `Sua vez, ${s}s`; }, 500);
+setInterval(() => {
+  const r = $('relogio'); r.hidden = !(G?.deadline && G.live); if (r.hidden) { r.dataset.s = ''; return; } const i = G.t.turn, f = Math.max(0, G.deadline - Date.now()) / 1000, s = Math.ceil(f), meu = !i && !G.espia;
+  r.style.setProperty('--p', Math.min(1, f / G.turn)); r.className = (meu ? 'eu ' : '') + (s <= 3 ? 'fim' : ''); if (r.dataset.s !== String(s)) { r.dataset.s = s; r.firstChild.textContent = s; if (meu && s <= 3 && s > 0) snd.fx('knock'); } $('info').textContent = i || G.espia ? `Vez de ${nameOf(i)}, ${s}s` : `Sua vez, ${s}s`;
+}, 150);
 
 // ---------- squad e salão online ----------
 const LINK = self.PAPO?.link || 'https://claude.ai/artifact/CritKdfPjXGMt6vSUZPyLh';
@@ -580,7 +582,7 @@ function waitRoom() {
   for (let k = 0; k < left; k++) { const e = face('', 'Vaga aberta', info?.bots ? 'Computador' : 'Falta gente'); e.classList.add('vaga'); list.push(e); }
   const ready = n > 1 && (opt.bots || !left), rev = !!O.fim;
   if (rev) { const e = document.createElement('div'); e.className = 'placarF'; e.append(line('tit', `${O.fim.tit} ${O.fim.sub}`), linhas(O.fim.l)); list.unshift(e); }
-  view(rev ? 'Bora de revanche?' : h ? 'Seu squad' : `Squad de ${boss}`, `${MODES[MO(info?.g)].n}${TR(info?.g) && max === 4 ? ' em duplas sorteadas' : ''}. ${n} de ${max} no squad, ${turnOk(info?.turn)} segundos por jogada.${regTxt(MO(info?.g), info?.rg, max)} ` + (h ? (ready ? 'Tudo pronto para começar.' : n < 2 ? 'Chame pelo menos uma pessoa.' : `${left > 1 ? 'Faltam' : 'Falta'} ${left} para completar.`) : `${boss} dá a partida.`), list, h ? [voltar(), btn(ready ? (rev ? 'Revanche!' : 'Começar') : 'Esperando o squad', startOnline, 'sim')] : [voltar(), ...(rev ? [btn(O.quer ? 'Revanche pedida' : 'Quero revanche', () => { O.quer = !O.quer; O.room.presence({ rv: O.quer ? 1 : null }).catch(() => {}); waitRoom(); }, 'sim')] : [])]);
+  view(rev ? 'Bora de revanche?' : h ? 'Seu squad' : `Squad de ${boss}`, `${MODES[MO(info?.g)].n}${TR(info?.g) && max === 4 ? ' em duplas sorteadas' : ''}. ${n} de ${max} no squad, ${tempo(info?.g, info?.turn)} segundos por jogada.${regTxt(MO(info?.g), info?.rg, max)} ` + (h ? (ready ? 'Tudo pronto para começar.' : n < 2 ? 'Chame pelo menos uma pessoa.' : `${left > 1 ? 'Faltam' : 'Falta'} ${left} para completar.`) : `${boss} dá a partida.`), list, h ? [voltar(), btn(ready ? (rev ? 'Revanche!' : 'Começar') : 'Esperando o squad', startOnline, 'sim')] : [voltar(), ...(rev ? [btn(O.quer ? 'Revanche pedida' : 'Quero revanche', () => { O.quer = !O.quer; O.room.presence({ rv: O.quer ? 1 : null }).catch(() => {}); waitRoom(); }, 'sim')] : [])]);
   if (h) $('onB').lastChild.disabled = !ready;
   // trocar de personagem sem sair da mesa
   const used = seats.map(s => s[1]), my = seats.find(s => s[0] === O.me)?.[1], row = document.createElement('div'); row.className = 'troca';
@@ -590,7 +592,7 @@ function waitRoom() {
     const t = document.createElement('div'); t.className = 'ops2'; const tr = TR(opt.mode), set = (n) => { setN(n); save('opt', opt); hostSync(); }, less = btn('−', () => set(tr ? 1 : opt.n - 1)), more = btn('+', () => set(tr ? 3 : opt.n + 1)); less.setAttribute('aria-label', 'Menos vagas'); more.setAttribute('aria-label', 'Mais vagas'); less.disabled = tr ? opt.nt === 1 || n > 2 : opt.n <= Math.max(1, n - 1); more.disabled = tr ? opt.nt === 3 : opt.n >= 6;
     // troca o jogo sem desmontar o squad; truco só aparece se couber todo mundo
     const jg = document.createElement('div'); jg.className = 'seg jg'; jg.append(...Object.entries(MODES).map(([k, m]) => { const b = btn(m.n, () => { opt.mode = k; if (N() < n - 1) setN(n - 1); save('opt', opt); setup.sync(); hostSync(); }); b.setAttribute('aria-pressed', k === opt.mode); b.disabled = !!m.truco && n > 4; return b; }));
-    t.append(line('', 'Vagas'), less, line('num', max), more, ...regBtns(() => { setup.sync(); hostSync(); }), btn(opt.bots ? 'Computador completa: sim' : 'Computador completa: não', () => { opt.bots = !opt.bots; save('opt', opt); hostSync(); }), btn(`Tempo por jogada: ${turnOk(opt.turn)}s`, () => { opt.turn = TURNS[(TURNS.indexOf(turnOk(opt.turn)) + 1) % TURNS.length]; save('opt', opt); hostSync(); }));
+    t.append(line('', 'Vagas'), less, line('num', max), more, ...regBtns(() => { setup.sync(); hostSync(); }), btn(opt.bots ? 'Computador completa: sim' : 'Computador completa: não', () => { opt.bots = !opt.bots; save('opt', opt); hostSync(); }), ...(opt.mode !== 'poker' ? [] : [btn(`Tempo por jogada: ${turnOk(opt.turn)}s`, () => { opt.turn = TURNS[(TURNS.indexOf(turnOk(opt.turn)) + 1) % TURNS.length]; save('opt', opt); hostSync(); })]));
     const lk = document.createElement('div'); lk.className = 'ops2 lk'; lk.append(btn('Copiar link da mesa', async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(`${LINK}#mesa-${O.code}`); b.textContent = 'Link copiado'; } catch { b.replaceWith(line('link', `${LINK}#mesa-${O.code}`)); } }, 'azul'));
     const g = document.createElement('div'); g.id = 'gentes';
     // ajustes recolhidos: a tela do squad mostra primeiro as pessoas
@@ -626,7 +628,7 @@ $('bMenu').onclick = () => dialog('<h2>Pausa pro café</h2><div class="col"></di
 const help = () => VZ() ? V.ajuda(G.mode) : dialog(`<h2>Como se joga</h2><p>Cada pessoa recebe duas cartas fechadas. Cinco cartas abrem na mesa: três, depois uma, depois outra. Entre cada abertura, todo mundo aposta.</p><p><b>Correr</b> larga a mão. <b>Passar</b> segue sem apostar. <b>Pagar</b> cobre a aposta. <b>Aumentar</b> obriga os outros a cobrir a sua.</p><p>Quem fica até o fim com a melhor mão leva o pote. Se todos correrem, você leva sem mostrar nada, e é aí que mora o blefe.</p><p>O limão marca quem deu as cartas. Os dois lugares seguintes pagam os blinds, que sobem a cada ${EVERY} mãos.</p><p>Fique de olho nos <b>tiques</b>, e se alguém mexer embaixo da mesa, aperte <b>Peguei no pulo</b> antes que a mutreta aconteça.</p><p>Quem fica sem tampinha sai da partida e só assiste. Na mesa online, o tempo por jogada é escolhido por quem abre a mesa, até 20 segundos: se acabar, o jogo passa ou corre por você.</p>`);
 
 // ---------- truco e capote ----------
-const V = rodadas({ $, btn, line, talk, say, draw, wait, guard, pick, D, send, seal, open, publish, whoList, nameOf, tique, fresh, onTurn, shut, ui, keep, leaveSeat, ask, resumo, festa, revanche, zum, menu, newGame, dialog, cardEl, pres, gone, loc, back, speak, rec, save, snd, BY, pub: () => pub, sc: () => sc, tags: () => tags, pot: () => potTag, room: () => O.room, G: () => G, ONLINE });
+const V = rodadas({ $, btn, line, talk, say, draw, wait, guard, pick, D, send, seal, open, publish, whoList, nameOf, tique, fresh, onTurn, shut, ui, keep, leaveSeat, ask, resumo, festa, revanche, zum, menu, newGame, dialog, cardEl, pres, gone, loc, back, speak, rec, save, snd, BY, pub: () => pub, sc: () => sc, tags: () => tags, pot: () => potTag, room: () => O.room, G: () => G, ONLINE, parado: () => dlg.open });
 
 // ---------- menu ----------
 function home() { document.body.dataset.modo = ''; $('tento').hidden = true; $('labels').replaceChildren(); $('flagra').hidden = $('festa').hidden = true; $('grito').classList.remove('vai'); sc.solta(); sc.doses(null); sc.S.pinga = false; say(''); if (dlg.open) dlg.close(); $('topo').hidden = $('mesa').hidden = true; $('menu').hidden = false; sc.clear(); $('menu').dataset.t = 'mesa'; preview(); }

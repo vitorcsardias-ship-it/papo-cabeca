@@ -16,7 +16,7 @@ export function rodadas(x) {
     x.tags().forEach((e, i) => {
       const p = t.p[i + 1], d = e.plate.firstChild; e.plate.hidden = tr() && !G.in[i + 1]; d.innerHTML = '<div class="plate"><b></b><span></span></div>'; d.querySelector('b').textContent = nameOf(i + 1);
       d.querySelector('span').textContent = tr() ? (G.espia ? (dupla ? `Dupla de ${nameOf(i + 1 === 2 ? 0 : i + 1 === 3 ? 1 : 3)}` : pl(p.stack, 'ponto')) : dupla && meu(i + 1) ? 'Sua dupla' : 'Contra você') : '';
-      if (!tr()) d.querySelector('span').innerHTML = !G.in[i + 1] ? 'Capotou' : copos(p, t) + (p.bid != null && G.live ? ` <em>${p.made} de ${p.bid}</em>` : '') + (t.esp && G.live && !p.usou ? '<u title="Tem carta especial">★</u>' : '');
+      if (!tr()) d.querySelector('span').innerHTML = !G.in[i + 1] ? 'Capotou 💤' : copos(p, t) + (p.bid != null && G.live ? ` <em>${p.made} de ${p.bid}</em>` : '') + (t.esp && G.live && !p.usou ? '<u title="Tem carta especial">★</u>' : '');
       e.plate.classList.toggle('vez', vez === i + 1); e.plate.classList.toggle('fora', !tr() && !G.in[i + 1]); e.bet.firstChild.replaceChildren();
       const ab = (G.open[i + 1] || []).filter(c => tr() || !t.gone.includes(c)); if (ab.length) d.insertAdjacentHTML('beforeend', '<div class="mini">' + ab.map(c => x.cardEl(c)).join('') + '</div>');
     });
@@ -26,11 +26,8 @@ export function rodadas(x) {
     if (tr()) $('euFichas').textContent = pl(me.stack, 'ponto'); else { $('euFichas').innerHTML = copos(me, t); $('euFichas').setAttribute('aria-label', doses(me.stack)); }
     const c = $('cartas'); c.dataset.n = me.cards.length > 2 ? me.cards.length : me.cards.length === 1 ? 1 : 2; c.classList.toggle('fold', !tr() && me.fold); c.classList.toggle('joga', mine && t.phase === 'play');
     c.innerHTML = me.cards.map(k => x.cardEl(cego ? null : k, 'button')).join(''); [...c.children].forEach((b, k) => { b.disabled = !(mine && t.phase === 'play'); b.style.opacity = 1; if (cego) b.setAttribute('aria-label', `Carta ${k + 1}, fechada`); else if ((tr() ? t.pw(me.cards[k]) : t.force(me.cards[k])) >= 20) { b.classList.add('manilha'); b.setAttribute('aria-label', b.getAttribute('aria-label') + ', manilha'); } });
-    $('mao').textContent = G.espia ? 'Você está assistindo. Entra na próxima partida, ou antes se abrir lugar.' : !G.in[0] ? 'Você capotou. Agora é só assistir do chão.' : !G.live ? $('mao').textContent : cego ? 'Mão de ferro: ninguém vê as próprias cartas.' : t.phase === 'onze' ? '' : tr() ? '' : me.bid == null ? (mine && t.phase === 'bid' ? 'Quantas vazas você leva? Toque nas tampinhas.' : '') : `Seu palpite: ${me.bid}. Você já fez ${me.made}.`;
+    $('mao').textContent = G.espia ? 'Você está assistindo. Entra na próxima partida, ou antes se abrir lugar.' : !G.in[0] ? 'Você capotou. Agora é só assistir.' : !G.live ? $('mao').textContent : cego ? 'Mão de ferro: ninguém vê as próprias cartas.' : t.phase === 'onze' ? '' : tr() ? '' : me.bid == null ? (mine && t.phase === 'bid' ? 'Quantas vazas você leva? Toque nas tampinhas.' : '') : `Seu palpite: ${me.bid}. Você já fez ${me.made}.`;
     if (!tr() && G.live && me.sp && !G.espia) { const e = line('esp', '★ ' + ESP[me.sp].n); e.title = ESP[me.sp].d; $('mao').append(' ', e); }
-    // no celular e em mesa cheia, as cartas jogadas aparecem grandes aqui
-    const v = $('naMesa'), tb = G.fim?.tb || t.tb, um = (c, s, k = '') => { const e = line('jg1 ' + k, ''); e.innerHTML = x.cardEl(c, 'span'); e.append(line('', s)); return e; }; v.hidden = !G.live || (!tb.length && t.vira == null); v.classList.add('cheia');
-    v.replaceChildren(...(t.vira == null ? [] : [um(t.vira, 'Vira', 'vira')]), ...tb.map(y => um(y.h ? null : y.c, quem(y.i), G.fim && y.i !== G.fim.w ? 'perde' : '')));
     const o = $('tento'); if (tr()) {
       o.innerHTML = '<span>Nós</span><b></b><div class="rod"></div><span>Eles</span><b></b>'; const [a, b] = o.querySelectorAll('b'); a.textContent = me.stack; b.textContent = t.p[1].stack; if (G.espia) { const l = o.querySelectorAll('span'); l[0].textContent = nameOf(0); l[1].textContent = nameOf(1); }
       o.querySelector('.rod').innerHTML = [0, 1, 2].map(k => `<i class="${t.tricks[k] == null ? '' : t.tricks[k] < 0 ? 'emp' : t.tricks[k] ? 'eles' : 'nos'}"></i>`).join('');
@@ -89,7 +86,7 @@ export function rodadas(x) {
   const berra = (s, k) => { const e = $('grito'); e.textContent = s; e.dataset.k = k; e.classList.toggle('longo', s.length > 6); e.classList.remove('vai'); void e.offsetWidth; e.classList.add('vai'); };
   // bebeu a última dose: roda e cai para trás
   async function capota(i) {
-    const G = x.G(), s = i - 1, eu = soEu(i); if (i) sc().foco(s, 2600); talk(i, pick(['Tá tudo rodando...', 'Essa desceu quente...', 'Quem apagou a luz?']), 1500); say(`${quem(i)} capotou!`, 3200); setTimeout(() => { if (x.G() !== G) return; snd.fx('caiu'); }, i ? 880 : 300);
+    const G = x.G(), s = i - 1, eu = soEu(i); if (i) sc().perfil(s, 3300); talk(i, pick(['Tá tudo rodando...', 'Essa desceu quente...', 'Quem apagou a luz?']), 1500); say(`${quem(i)} capotou!`, 3200); setTimeout(() => { if (x.G() !== G) return; snd.fx('caiu'); }, i ? 880 : 300);
     setTimeout(() => { if (x.G() !== G) return; berra('Capotou!', 1); sc().treme(600, .12); if (eu) x.zum([60, 40, 220]); }, i ? 1430 : 850); if (i || eu) await guard(sc().capota(s)); draw(); await wait(900);
   }
   // alguém pediu truco: a câmera chega perto, a pessoa levanta e bate na mesa
@@ -112,7 +109,8 @@ export function rodadas(x) {
   function openInput(done) {
     const G = x.G(), t = G.t; G.input = true; G.virada = false; snd.fx('turn'); x.zum(); const go = a => { x.shut(); draw(); done(a); }, l = tr() ? t.legal(0) : {};
     G.jogar = k => { const c = t.p[0].cards[k]; if (c != null && t.phase === 'play') go({ type: 'play', c, h: G.virada && l.hide }); };
-    if (ONLINE()) G.clock = setTimeout(() => go(sozinho(t, 0)), G.turn * 1000);
+    // 10 segundos para o palpite e para cada carta; contra o computador, o relógio espera se uma janela estiver aberta
+    G.deadline = Date.now() + G.turn * 1000; const rel = () => { if (x.G() !== G || !G.input) return; if (!ONLINE() && (x.parado() || document.hidden)) G.deadline += 200; if (Date.now() >= G.deadline) return go(sozinho(t, 0)); G.clock = setTimeout(rel, 200); }; G.clock = setTimeout(rel, 200);
     const sobe = l.raise ? btn(`${grito(t, t.esc.indexOf(l.raise))} (${l.raise})`, () => go({ type: 'raise' }), t.phase === 'ask' ? '' : 'sim') : null, a = [];
     if (t.phase === 'bid') { const ok = t.bids(); let n = 0; const tp = Array.from({ length: t.k }, (_, k) => { const b = btn('', () => { n = n === k + 1 ? k : k + 1; snd.fx('caps'); sh(); }, 'tampa'); b.setAttribute('aria-label', pl(k + 1, 'tampinha')); return b; }), vai = btn('', () => go({ type: 'bid', c: n }), 'sim vai'), sh = () => { tp.forEach((b, k) => b.setAttribute('aria-pressed', k < n)); vai.disabled = !ok.includes(n); vai.textContent = vai.disabled ? `${n} não pode` : n ? `Faço ${n}` : 'Não faço nenhuma'; }; sh(); a.push(...tp, vai); if (ok.length <= t.k) say(`Você fala por último: não pode pedir ${t.k - t.sum}`, 3500); }
     else if (t.phase === 'ask') { a.push(btn('Correr', () => go({ type: 'no' }), 'no'), btn(`Aceitar (${t.esc[t.ask]})`, () => go({ type: 'yes' }), 'sim')); if (sobe) a.push(sobe); }
@@ -150,7 +148,11 @@ export function rodadas(x) {
     if (tr()) { if (r.win >= 0) t.p.forEach((_, i) => { if (i % 2 === r.win) G.est[i].g++; }); ganhei = r.win === 0; s = r.win < 0 ? 'Tudo empatado, ninguém pontua' : `${G.espia ? `${n === 2 ? '' : 'A dupla de '}${nameOf(r.win)} levou` : ganhei ? (n === 2 ? 'Você levou' : 'Nossa dupla levou') : n === 2 ? `${nameOf(1)} levou` : 'Eles levaram'} ${pl(r.pts, 'ponto')}`; if (r.win >= 0) for (let i = 1; i < n; i++) if (i % 2 === r.win) { sc().act(i - 1, 'festa', 1.7); if (!G.who[i] && (i === 1 || i === 2)) talk(i, pick(BY[t.p[i].id].win), 2800); } else sc().act(i - 1, 'triste', 1.7); }
     else { for (const i in r.lost) { G.est[i].g += r.lost[i]; if (!r.erro[i]) G.est[i].x++; } const err = Object.entries(r.lost).filter(e => e[1]).map(e => +e[0]); ganhei = r.erro[0] === 0; const beb = err.filter(i => antes[i] > t.p[i].stack); s = !err.length ? (Object.values(r.erro).some(Boolean) ? 'Ninguém bebe desta vez!' : 'Todo mundo acertou o palpite!') : beb.length ? beb.map(i => `${quem(i)} bebe ${antes[i] - t.p[i].stack}`).join(', ') : 'Escaparam por pouco: ninguém bebe'; r.fx.forEach(([c, i, a]) => talk(i, c === 6 ? 'O café me salvou!' : c === 1 ? `Essa dose é sua, ${nameOf(a)}!` : 'Batizaram minha vaza!', 3000)); Object.keys(r.lost).map(Number).forEach(i => i && sc().act(i - 1, r.lost[i] ? 'triste' : 'festa', 1.6)); }
     say(s); snd.fx(ganhei ? 'win' : 'caps'); G.live = false; t.p[0].cards = []; draw(); $('mao').textContent = G.espia || tr() || !G.in[0] || r.lost[0] == null ? '' : (r.erro[0] ? `Você errou por ${r.erro[0]}.` : 'Você acertou em cheio.') + (antes[0] > t.p[0].stack ? (r.erro[0] ? ' Vira!' : ' Mas sobrou dose para você. Vira!') : ''); x.keep();
-    if (!tr()) { const l = antes.map((v, i) => [i, v - t.p[i].stack]).filter(e => e[1] > 0); if (l.length) { await wait(600); snd.fx('gole'); await guard(Promise.all(l.map(([i, q]) => sc().bebe(i - 1, q, D(q > 2 ? 620 : 900))))); } }
+    if (!tr()) { const l = antes.map((v, i) => [i, v - t.p[i].stack]).filter(e => e[1] > 0); if (l.length) { // primeiro você; depois cada um com a câmera em cima, ou todos juntos se for muita gente
+        await wait(600); const dur = q => D(q > 2 ? 1000 : q > 1 ? 1300 : 1900), vira = async ([i, q]) => { const ms = dur(q) * (i ? 1 : .6); for (let k = 0; k < q; k++) setTimeout(() => x.G() === G && snd.fx('gole'), ms * (k + (i ? .42 : .34))); await sc().bebe(i - 1, q, ms); };
+        const eu = l.filter(e => !e[0]), eles = l.filter(e => e[0]); if (eu.length) await guard(vira(eu[0]));
+        if (eles.length < 3) for (const e of eles) { sc().perfil(e[0] - 1, dur(e[1]) * e[1] + 100); await guard(vira(e)); } else await guard(Promise.all(eles.map(vira)));
+      } }
     if (ONLINE()) { $('acoes').replaceChildren(line('dica', tr() ? 'A próxima mão já vem' : 'A próxima rodada já vem')); ui(); if (G.role === 'host') await wait(3400); return; }
     await guard(new Promise(res => { $('acoes').replaceChildren(btn(acabou(t) ? 'Continuar' : tr() ? 'Próxima mão' : 'Próxima rodada', res, 'sim')); ui(); })); $('acoes').replaceChildren(); say('');
   }
