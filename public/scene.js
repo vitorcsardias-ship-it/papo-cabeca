@@ -105,6 +105,25 @@ function barrel(g, L, c) {
   for (let i = 0; i < v.count; i++) { const y = v.getY(i), z = v.getZ(i), b = step(.45, -.25, y); v.setX(i, v.getX(i) * (1 + .13 * b)); v.setZ(i, z * (1 + (z > 0 ? .3 : .08) * b)); }
   e.computeVertexNormals(); return add(g, e, c, 0, -.26, 0);
 }
+// cabelo liso comprido em uma peça só: nasce na risca, abre no rosto, pousa nos ombros e desce pelas costas
+const LISO = () => {
+  const N = 220, M1 = 46, M2 = 5, A = .69, B = .68, C = .62, P = [], I = [], rad = Math.PI / 180;
+  const curva = (l, x) => { for (let i = 1; i < l.length; i++) if (x <= l[i][0]) { const [a, u] = l[i - 1], [b, w] = l[i]; return u + (w - u) * step(a, b, x); } return l.at(-1)[1]; };
+  // altura onde cada fio termina, pelo ângulo em volta da cabeça (0 = nariz, positivo = lado da franja maior)
+  const fim = q => curva([[-180, -1], [-125, -.92], [-88, -.5], [-60, -.44], [-50, .42], [-36, .8], [-17, .99], [8, .93], [30, .8], [45, .6], [53, .34], [63, -.5], [88, -.54], [125, -.92], [180, -1]], q);
+  const ponto = (t, s, e, w = 1) => { // s de 0 a 1 é a cúpula; depois disso o fio cai reto
+    const f = Math.min(1, s) * Math.PI / 2, k = (1 - Math.min(1, s)) * .3, x0 = Math.sin(f) * Math.sin(t), y0 = Math.cos(f), z = Math.sin(f) * Math.cos(t), x = x0 * Math.cos(k) - y0 * Math.sin(k), y = x0 * Math.sin(k) + y0 * Math.cos(k);
+    const n = 2.9, r = (Math.abs(x / A) ** n + Math.abs(y / B) ** n + Math.abs(z / C) ** n) ** (-1 / n), d = Math.max(0, s - 1), fio = w * (.01 * Math.sin(t * 24 + Math.sin(t * 5) * 1.5) + .005 * Math.sin(t * 41 + 1)) * step(.12, .5, s), g = r + fio - e, tras = step(.1, -.5, z / C), m = step(.1, .9, d);
+    return [x * g * (1 + .03 * Math.sin(Math.min(1, d) * 3) + .07 * m * (1 - tras) - .12 * m * tras), .5 + y * g - d * .7, z * g * (1 - .2 * m * tras) + .03 * m * (1 - tras)];
+  };
+  for (let i = 0; i < N; i++) {
+    const q = -180 + 360 * i / N, t = q * rad, y0 = fim(q), y = y0 + (.02 * Math.sin(t * 11) + .01 * Math.sin(t * 23)) * step(.2, -.3, y0); let s1 = 1; if (y < .5) s1 = 1 + (.5 - y) / .7; else { let a = 0, b = 1; for (let k = 0; k < 20; k++) { const m = (a + b) / 2; ponto(t, m, 0, 0)[1] > y ? a = m : b = m; } s1 = a; }
+    for (let j = 0; j <= M1; j++) P.push(...ponto(t, Math.max(.004, s1 * j / M1), 0, 1 - step(.8, 1, j / M1) * .9)); // por fora
+    for (let j = 1; j <= M2; j++) P.push(...ponto(t, Math.max(.004, s1 * (1 - (j === M2 ? .3 : j === 1 ? 0 : j * .02))) + (j === 1 ? .025 : 0), [0, .03, .07, .085, .09, .1][j], .1)); // vira a ponta e volta por dentro
+  }
+  const W = M1 + M2 + 1; for (let i = 0; i < N; i++) for (let j = 0; j < W - 1; j++) { const a = i * W + j, b = (i + 1) % N * W + j; I.push(a, a + 1, b, b, a + 1, b + 1); }
+  const e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute(P, 3)); e.setAttribute('uv', new T.Float32BufferAttribute(P.length / 3 * 2, 2)); e.setIndex(I); e.computeVertexNormals(); return e;
+};
 const HAIR = { // h já chega como material; p.pele e p.cabelo guardam as cores
   // rosto redondo; cabelo, degradê e barba são pintados na própria cabeça (ver roundHead)
   joao(g, head) {
@@ -152,16 +171,7 @@ const HAIR = { // h já chega como material; p.pele e p.cabelo guardam as cores
   },
   // liso comprido, repartido de lado e jogado por cima de um ombro; correntinha com pingente de flor
   nova(g, head, h) {
-    box(head, 1.2, .72, 1.05, h, 0, .8, -.1, .38); box(head, 1.21, 1.25, .5, h, 0, .36, -.36, .2);
-    const mecha = (pts, r) => { const c = new T.CatmullRomCurve3(pts.map(q => new T.Vector3(...q))), e = new T.TubeGeometry(c, 36, r, 10), v = e.attributes.position, n = 11; for (let i = 0; i < v.count; i++) { const k = (i / n | 0) / 36, o = c.getPointAt(k), f = .62 + .5 * Math.sin(Math.PI * Math.min(1, k * .85 + .12)); v.setXYZ(i, o.x + (v.getX(i) - o.x) * f, o.y + (v.getY(i) - o.y) * f, o.z + (v.getZ(i) - o.z) * f); } e.computeVertexNormals(); add(head, e, h); const a = c.getPointAt(1), b = c.getPointAt(0); ball(head, r * .75, h, a.x, a.y, a.z, 1, 1.6, 1); ball(head, r * .7, h, b.x, b.y, b.z); };
-    // franja: sai da risca, à esquerda, e atravessa a testa
-    for (let i = 0; i < 5; i++) { const d = i * .075; mecha([[-.2 - d * .3, 1.12, .34 - d], [.04, 1.09 - i * .012, .5 - d], [.34, .96 - i * .01, .5 - d * .9], [.57, .72, .42 - d], [.67, .36, .26 - d * .9]], .1); }
-    mecha([[-.16, 1.08, .42], [.1, .99, .54], [.36, .85, .51], [.55, .62, .42], [.64, .3, .32]], .085); mecha([[-.2, 1.08, .42], [-.36, .98, .5], [-.51, .78, .46], [-.6, .5, .36]], .08);
-    for (let i = 0; i < 3; i++) { const d = i * .09; mecha([[-.2, 1.12, .34 - d], [-.42, 1.01, .42 - d], [-.59, .76, .36 - d], [-.67, .42, .24 - d]], .095); }
-    // comprimento: a maior parte cai na frente do ombro direito dela
-    [[.66, .3, .5, .115], [.7, .16, .4, .12], [.72, 0, .3, .12], [.68, -.16, .16, .12]].forEach(([x, z, f, r], i) => mecha([[x - .02, .55, z - .06], [x, .15, z], [x - .04, -.25, z + f * .45], [x - .14 - i * .02, -.62, f], [x - .2 - i * .03, -1 + i * .05, f + .02]], r));
-    [[-.66, .16, .115], [-.7, 0, .12], [-.66, -.18, .12]].forEach(([x, z, r]) => mecha([[x + .02, .55, z - .04], [x, .1, z - .02], [x + .02, -.35, z - .12], [x + .08, -.75, -.36]], r));
-    for (let i = -2; i < 3; i++) mecha([[i * .22, .7, -.5], [i * .23, .1, -.56], [i * .23, -.5, -.52], [i * .22, -.92, -.47]], .13);
+    add(head, LISO(), h);
     ring(g, .28, .01, GOLD, 0, .36, .14, 1.05); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .78; ball(g, .03, GOLD, Math.cos(a) * .034, .2 + Math.sin(a) * .034, .335, 1, 1, .45); } ball(g, .016, '#fff6d8', 0, .2, .352);
     for (const q of [-.16, .16]) ball(g, .045, GOLD, q, -.08, .325, 1, 1, .4); // botões dourados
     for (const q of [-1, 1]) for (let i = 0; i < 3; i++) { const c = box(head, .014, .06, .014, '#1b1512', q * (.29 + i * .022), .655 - i * .018, .52 - i * .008, .005); c.rotation.z = q * -(.35 + i * .25); } // cílios
