@@ -21,8 +21,8 @@ export const PEOPLE = [
   { id: 'matheus', n: 'Matheus', firme: .3, bravo: .6, blefe: .7, pavio: .9, bio: 'Ninguém sabe o que vem. Nem ele mesmo.',
     tell: 'coca', tique: 'coçou a cabeça', skin: '#d8a27a', hair: '#1b1513', shirt: '#24262d', style: 'matheus', calca: '#6b6a4c', pe: '#d8352a', smile: 1.3, lid: 1.35,
     up: ['Tive uma visão.', 'Vai no instinto!', 'Sonhei com esse valete.'], call: ['Por que não?', 'O universo mandou pagar.'], fold: ['Mudei de ideia.', 'O horóscopo avisou.'], win: ['Eu nem entendi como!', 'É o destino!'], re: ['Agora eu vou até o fim!', 'Peraí, peraí!'] },
-  { id: 'nova', n: 'Namorada', firme: .5, bravo: .55, blefe: .75, pavio: .35, bio: 'Sorri de canto e leva a mesa sem ninguém perceber.',
-    tell: 'colar', tique: 'mexeu no pingente', skin: '#dfa985', hair: '#8a7157', sobr: '#5f4936', shirt: '#1b1a1f', style: 'nova', calca: '#4a6a96', pe: '#f4f1e6', tomara: true, lid: .8, face: [.94, 1.03, .97],
+  { id: 'nova', n: 'Kettlen', firme: .5, bravo: .55, blefe: .75, pavio: .35, bio: 'Sorri de canto e leva a mesa sem ninguém perceber.',
+    tell: 'colar', tique: 'mexeu no pingente', skin: '#dfa985', hair: '#5c4733', sobr: '#3d2e22', shirt: '#1b1a1f', style: 'nova', calca: '#4a6a96', pe: '#f4f1e6', tomara: true, lid: .8, face: [.94, 1.03, .97],
     up: ['Será que eu tenho?', 'Paga pra descobrir.', 'Subi, e agora?'], call: ['Tô de olho em você.', 'Eu vejo, vai.'], fold: ['Essa eu te dou.', 'Guardando pra próxima.'], win: ['Eu nem fiz força.', 'Beijo, tchau!'], re: ['Fofo. Continua.', 'Anotado, viu?'] },
 ];
 // evita marcar gênero onde ninguém informou
