@@ -61,7 +61,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:34px;height:34px;m
 /* fundo quase opaco de propósito: opaco + rolagem faz o Chromium descartar a cena 3D atrás */
 #painel{background:rgba(11,53,45,.996);border-top:5px solid var(--y);padding:14px max(16px,calc(50vw - 430px)) 16px;max-height:64vh;overflow:auto}
 #painel h2{font-size:24px}
-#gente{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:8px 0 4px}
+#gente{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:8px 0 4px}
 #gente button{padding:4px 2px 6px;background:var(--g2);display:grid;justify-items:center;font-size:15px;border-radius:12px}
 #gente img{width:100%;max-width:92px;aspect-ratio:1}#gente [aria-checked=true]{background:var(--y);color:var(--ink)}
 #bio{min-height:1.4em}
@@ -139,7 +139,7 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
 #cartas[data-n="4"] .card,#cartas[data-n="5"] .card{transform:none;margin-left:-30px}#cartas[data-n="4"] .card:first-child,#cartas[data-n="5"] .card:first-child{margin-left:0}
 #acoes .dica{align-self:center;flex:0 1 auto;font-weight:700}#acoes .on{background:var(--c);color:var(--ink)}
 #acoes .pal{flex:1 1 0;max-width:90px;font-size:22px}
-[data-modo=vaza] #aviso{top:132px}
+[data-modo=vaza] #aviso{top:96px}
 @media(max-width:620px){#jogos{grid-template-columns:repeat(2,minmax(0,1fr))}#jogos b{font-size:18px}#jogos small{font-size:13px}#cartas[data-n="3"],#cartas[data-n="4"],#cartas[data-n="5"]{min-width:0}#cartas:not([data-n="2"]) .card{width:66px;height:98px}#cartas:not([data-n="2"]) .card b{font-size:27px;left:6px;top:5px}#cartas:not([data-n="2"]) .card i{font-size:21px;left:6px;top:32px}#cartas:not([data-n="2"]) .card em{font-size:32px;bottom:18px}#cartas[data-n="4"] .card+.card{margin-left:-28px}#cartas[data-n="5"] .card+.card{margin-left:-34px}#tento{font-size:15px;padding:4px 9px}#tento b{font-size:20px}}
 @media(max-height:560px) and (min-width:621px){#jogos small{display:none}#tento{top:58px;font-size:14px;padding:3px 9px}#tento b{font-size:18px}[data-modo=vaza] #aviso{top:8px}}
 #naMesa{display:none}
@@ -151,7 +151,7 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
 }
 @media(max-height:560px) and (min-width:621px){#naMesa:not([hidden]){left:12px;right:auto;bottom:calc(100% - 6px)}.jg1{flex-basis:40px}.jg1 .card{height:52px}}
 @media(min-width:621px) and (min-height:561px){
- #naMesa.cheia:not([hidden]){display:flex;gap:6px;position:fixed;top:46px;left:50%;transform:translateX(-50%);pointer-events:none;padding:6px 8px 4px;border-radius:10px;background:#2a120bd9}
+ #naMesa.cheia:not([hidden]){display:flex;gap:6px;position:fixed;top:6px;left:50%;transform:translateX(-50%);pointer-events:none;padding:6px 8px 4px;border-radius:10px;background:#2a120bd9}
  #naMesa.cheia .jg1{flex:0 0 46px;text-align:center;font-size:12px;font-weight:700;line-height:1.1}#naMesa.cheia .jg1>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
  #naMesa.cheia .card{text-shadow:none;display:block;width:46px;height:60px;border-radius:6px}#naMesa.cheia .card b{font-size:23px;left:5px;top:4px}#naMesa.cheia .card i{font-size:24px;left:auto;right:5px;top:auto;bottom:4px}#naMesa.cheia .card em{display:none}
  #naMesa.cheia .vira{margin-right:6px}#naMesa.cheia .vira .card{outline:3px solid var(--y)}#naMesa.cheia .perde{opacity:.45}
@@ -190,3 +190,5 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
 .plate u{text-decoration:none;color:#c77f0c;font-size:14px;margin-left:4px}.tag.vez .plate u{color:#7a1e12}
 #acoes .espP{display:grid;gap:6px;width:min(560px,100%);text-align:center;font-weight:700}.espP .linha{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}#acoes .espP button{flex:1 1 90px;min-height:44px;font-size:16px}#acoes .espB{max-width:260px}
 #grito.longo{white-space:normal;text-align:center;width:min(94vw,1000px);line-height:.95}
+
+@media(max-width:620px),(max-height:560px){#naMesa .jg1{min-width:36px}}

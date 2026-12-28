@@ -29,7 +29,7 @@ export function rodadas(x) {
     $('mao').textContent = G.espia ? 'Você está assistindo. Entra na próxima partida, ou antes se abrir lugar.' : !G.in[0] ? 'Você capotou. Agora é só assistir do chão.' : !G.live ? $('mao').textContent : cego ? 'Mão de ferro: ninguém vê as próprias cartas.' : t.phase === 'onze' ? '' : tr() ? '' : me.bid == null ? (mine && t.phase === 'bid' ? 'Quantas vazas você leva? Toque nas tampinhas.' : '') : `Seu palpite: ${me.bid}. Você já fez ${me.made}.`;
     if (!tr() && G.live && me.sp && !G.espia) { const e = line('esp', '★ ' + ESP[me.sp].n); e.title = ESP[me.sp].d; $('mao').append(' ', e); }
     // no celular e em mesa cheia, as cartas jogadas aparecem grandes aqui
-    const v = $('naMesa'), tb = G.fim?.tb || t.tb, um = (c, s, k = '') => { const e = line('jg1 ' + k, ''); e.innerHTML = x.cardEl(c, 'span'); e.append(line('', s)); return e; }; v.hidden = !G.live || (!tb.length && t.vira == null); v.classList.toggle('cheia', t.p.length > 4);
+    const v = $('naMesa'), tb = G.fim?.tb || t.tb, um = (c, s, k = '') => { const e = line('jg1 ' + k, ''); e.innerHTML = x.cardEl(c, 'span'); e.append(line('', s)); return e; }; v.hidden = !G.live || (!tb.length && t.vira == null); v.classList.add('cheia');
     v.replaceChildren(...(t.vira == null ? [] : [um(t.vira, 'Vira', 'vira')]), ...tb.map(y => um(y.h ? null : y.c, quem(y.i), G.fim && y.i !== G.fim.w ? 'perde' : '')));
     const o = $('tento'); if (tr()) {
       o.innerHTML = '<span>Nós</span><b></b><div class="rod"></div><span>Eles</span><b></b>'; const [a, b] = o.querySelectorAll('b'); a.textContent = me.stack; b.textContent = t.p[1].stack; if (G.espia) { const l = o.querySelectorAll('span'); l[0].textContent = nameOf(0); l[1].textContent = nameOf(1); }

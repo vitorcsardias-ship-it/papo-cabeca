@@ -150,6 +150,22 @@ const HAIR = { // h já chega como material; p.pele e p.cabelo guardam as cores
     for (const q of [-1, 1]) { lock(q * .62, .3, .95, q < 0 ? -.75 : -.35, 1); lock(q * .72, .1, .95, q < 0 ? -.7 : -.5, 1.1); lock(q * .74, -.14, .9, -.6, 1.1); lock(q * .6, -.4, .9, -.65, 1.1); } lock(-.52, .42, .8, -.7, .9); lock(-.3, -.52, .6, -.7, 1); lock(.05, -.55, .6, -.7, 1); lock(.35, -.52, .6, -.7, 1);
     curls(head, h, l); ring(g, .29, .012, GOLD, 0, .36, .14, 1.05); ball(g, .035, GOLD, 0, .2, .335);
   },
+  // liso comprido, repartido de lado e jogado por cima de um ombro; correntinha com pingente de flor
+  nova(g, head, h) {
+    box(head, 1.2, .72, 1.05, h, 0, .8, -.1, .38); box(head, 1.21, 1.25, .5, h, 0, .36, -.36, .2);
+    const mecha = (pts, r) => { const c = new T.CatmullRomCurve3(pts.map(q => new T.Vector3(...q))), e = new T.TubeGeometry(c, 36, r, 10), v = e.attributes.position, n = 11; for (let i = 0; i < v.count; i++) { const k = (i / n | 0) / 36, o = c.getPointAt(k), f = .62 + .5 * Math.sin(Math.PI * Math.min(1, k * .85 + .12)); v.setXYZ(i, o.x + (v.getX(i) - o.x) * f, o.y + (v.getY(i) - o.y) * f, o.z + (v.getZ(i) - o.z) * f); } e.computeVertexNormals(); add(head, e, h); const a = c.getPointAt(1), b = c.getPointAt(0); ball(head, r * .75, h, a.x, a.y, a.z, 1, 1.6, 1); ball(head, r * .7, h, b.x, b.y, b.z); };
+    // franja: sai da risca, à esquerda, e atravessa a testa
+    for (let i = 0; i < 5; i++) { const d = i * .075; mecha([[-.2 - d * .3, 1.12, .34 - d], [.04, 1.09 - i * .012, .5 - d], [.34, .96 - i * .01, .5 - d * .9], [.57, .72, .42 - d], [.67, .36, .26 - d * .9]], .1); }
+    mecha([[-.16, 1.08, .42], [.1, .99, .54], [.36, .85, .51], [.55, .62, .42], [.64, .3, .32]], .085); mecha([[-.2, 1.08, .42], [-.36, .98, .5], [-.51, .78, .46], [-.6, .5, .36]], .08);
+    for (let i = 0; i < 3; i++) { const d = i * .09; mecha([[-.2, 1.12, .34 - d], [-.42, 1.01, .42 - d], [-.59, .76, .36 - d], [-.67, .42, .24 - d]], .095); }
+    // comprimento: a maior parte cai na frente do ombro direito dela
+    [[.66, .3, .5, .115], [.7, .16, .4, .12], [.72, 0, .3, .12], [.68, -.16, .16, .12]].forEach(([x, z, f, r], i) => mecha([[x - .02, .55, z - .06], [x, .15, z], [x - .04, -.25, z + f * .45], [x - .14 - i * .02, -.62, f], [x - .2 - i * .03, -1 + i * .05, f + .02]], r));
+    [[-.66, .16, .115], [-.7, 0, .12], [-.66, -.18, .12]].forEach(([x, z, r]) => mecha([[x + .02, .55, z - .04], [x, .1, z - .02], [x + .02, -.35, z - .12], [x + .08, -.75, -.36]], r));
+    for (let i = -2; i < 3; i++) mecha([[i * .22, .7, -.5], [i * .23, .1, -.56], [i * .23, -.5, -.52], [i * .22, -.92, -.47]], .13);
+    ring(g, .28, .01, GOLD, 0, .36, .14, 1.05); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .78; ball(g, .03, GOLD, Math.cos(a) * .034, .2 + Math.sin(a) * .034, .335, 1, 1, .45); } ball(g, .016, '#fff6d8', 0, .2, .352);
+    for (const q of [-.16, .16]) ball(g, .045, GOLD, q, -.08, .325, 1, 1, .4); // botões dourados
+    for (const q of [-1, 1]) for (let i = 0; i < 3; i++) { const c = box(head, .014, .06, .014, '#1b1512', q * (.29 + i * .022), .655 - i * .018, .52 - i * .008, .005); c.rotation.z = q * -(.35 + i * .25); } // cílios
+  },
   // crespo curtinho; a falha na sobrancelha é feita junto com as outras
   matheus(g, head, h) {
     box(head, 1.175, .5, 1, '#4a362c', 0, .83, -.09, .3); box(head, 1.17, .4, .5, '#4a362c', 0, .68, -.27, .16); box(head, 1.12, .26, .97, h, 0, .98, -.05, .13);
@@ -166,7 +182,8 @@ function chair(g) {
 }
 export function person(p) {
   const g = new T.Group(), head = new T.Group(), arms = [], k = SKIN(p.skin), h = HAIRM(p.hair), L = p.largo || 1; p = { ...p, shirt: CLOTH(p.shirt), calca: CLOTH(p.calca), pele: p.skin, cabelo: p.hair, polo: p.polo && CLOTH(p.polo) };
-  const torso = p.largo ? barrel(g, L, p.shirt) : box(g, 1.02, 1.25, .62, p.um ? k : p.shirt, 0, -.18, 0, .26);
+  const torso = p.largo ? barrel(g, L, p.shirt) : box(g, 1.02, 1.25, .62, p.um || p.tomara ? k : p.shirt, 0, -.18, 0, .26);
+  if (p.tomara) box(g, 1.05, 1.02, .66, p.shirt, 0, -.36, 0, .22);
   if (p.um) slab(g, [[-.5 * p.um, -.8], [.5 * p.um, -.8], [.51 * p.um, .02], [-.12 * p.um, .4], [-.3 * p.um, .46], [-.5 * p.um, .46, -.52 * p.um, .22]], .62, p.shirt);
   cyl(g, p.largo ? .3 : .17, p.largo ? .35 : .2, .3, k, 0, .48, 0);
   if (p.polo) { for (const q of [-1, 1]) { const c = box(g, .3, .13, .07, p.polo, q * .17, .4, .3, .03); c.rotation.set(-.35, q * .3, q * .5); } box(g, .13, .5, .03, p.polo, 0, .08, .315, .01); for (const y of [.2, .04, -.12]) ball(g, .022, '#dfe3ea', 0, y, .335, 1, 1, .5); }
@@ -175,12 +192,14 @@ export function person(p) {
   ball(head, .13, k, -.6, .46, 0, .6, 1, .8); ball(head, .13, k, .6, .46, 0, .6, 1, .8);
   ball(head, .1, new T.Color(p.pele).offsetHSL(0, .05, -.05).getStyle(), 0, .4, .54, 1, .85, .9);
   const eyes = [-1, 1].map(s => { const e = new T.Group(); e.position.set(s * .23, .56, .49); head.add(e); ball(e, .115, EYE, 0, 0, 0, .9, 1.15, .4); ball(e, .062, GLASS('#1b1512'), 0, -.005, .035, 1, 1.15, .5); ball(e, .018, '#ffffff', .02, .035, .07); if (p.lid) { const l = add(e, new T.SphereGeometry(.128, 20, 10, 0, 7, 0, p.lid), k); l.scale.set(.92, 1.13, .72); } return e; });
-  const brow = p.style === 'fernanda' || p.style === 'raissa' || p.style === 'ana' ? .045 : p.style === 'vitor' ? .05 : .075;
-  const brows = [-1, 1].map(s => { const b = new T.Group(); b.position.set(s * .23, .76, .52); head.add(b); if (p.style === 'matheus' && s < 0) { box(b, .16, brow, .06, h, -.06, 0, 0, .025); box(b, .06, brow, .06, h, .095, 0, 0, .02); } else if (p.style === 'joao') { const a = box(b, .15, .058, .06, h, s * -.045, .004, 0, .028), c = box(b, .13, .044, .06, h, s * .07, 0, 0, .021); a.rotation.z = s * .14; c.rotation.z = s * -.2; } else if (p.style === 'miguel') { const a = box(b, .17, .078, .06, h, s * -.05, -.012, 0, .035), c = box(b, .16, .055, .06, h, s * .085, -.012, 0, .026); a.rotation.z = s * .1; c.rotation.z = s * -.24; b.scale.x = 1.08; } else box(b, .26, brow, .06, h, 0, 0, 0, .022); return b; });
+  const brow = ['fernanda', 'raissa', 'ana', 'nova'].includes(p.style) ? .045 : p.style === 'vitor' ? .05 : .075;
+  const brows = [-1, 1].map(s => { const b = new T.Group(); b.position.set(s * .23, .76, .52); head.add(b); if (p.style === 'matheus' && s < 0) { box(b, .16, brow, .06, h, -.06, 0, 0, .025); box(b, .06, brow, .06, h, .095, 0, 0, .02); } else if (p.style === 'joao') { const a = box(b, .15, .058, .06, h, s * -.045, .004, 0, .028), c = box(b, .13, .044, .06, h, s * .07, 0, 0, .021); a.rotation.z = s * .14; c.rotation.z = s * -.2; } else if (p.style === 'miguel') { const a = box(b, .17, .078, .06, h, s * -.05, -.012, 0, .035), c = box(b, .16, .055, .06, h, s * .085, -.012, 0, .026); a.rotation.z = s * .1; c.rotation.z = s * -.24; b.scale.x = 1.08; } else box(b, .26, brow, .06, p.sobr || h, 0, 0, 0, .022); return b; });
   let mouth;
   if (p.smile) { // sorriso aberto, com os dentes em cima
     mouth = new T.Group(); mouth.position.set(0, .235, .475); head.add(mouth); const w = .17 * p.smile, half = (r, d) => { const s = new T.Shape(); s.moveTo(-r, 0); s.quadraticCurveTo(0, -.035, r, 0); s.bezierCurveTo(r * .85, -d, -r * .85, -d, -r, 0); return new T.ExtrudeGeometry(s, { depth: .05, bevelEnabled: true, bevelSize: .012, bevelThickness: .01, bevelSegments: 2 }); };
     add(mouth, half(w, .19), p.style === 'ana' || p.style === 'raissa' ? '#b04a50' : '#a85a4e'); add(mouth, half(w * .86, .125), '#ffffff', 0, -.012, .018);
+  } else if (p.style === 'nova') { // sorriso fechado
+    mouth = new T.Group(); mouth.position.set(0, .2, .495); head.add(mouth); const t = (y, r, c, w) => { const m = add(mouth, new T.TubeGeometry(new T.CatmullRomCurve3([[-w, y + .042, -.025], [-w * .55, y + .008, .004], [0, y, .012], [w * .55, y + .008, .004], [w, y + .042, -.025]].map(q => new T.Vector3(...q))), 24, r, 8), c); m.scale.z = .7; }; t(.02, .017, '#b9525c', .135); t(-.006, .024, '#cf6d77', .09);
   } else if (p.style === 'fernanda') { mouth = new T.Group(); mouth.position.set(0, .19, .49); head.add(mouth); for (const q of [-1, 1]) ball(mouth, .075, '#a8464c', q * .05, .022, 0, 1.15, .42, .5).rotation.z = q * -.12; ball(mouth, .1, '#b9535a', 0, -.02, 0, 1.15, .4, .5); }
   else { mouth = new T.Group(); mouth.position.set(0, .19, .49); head.add(mouth); box(mouth, .27, .055, .06, '#8c4a40', 0, 0, 0, .026); ball(mouth, .08, '#b06a5e', 0, -.025, .005, 1.2, .4, .5); }
   HAIR[p.style](g, head, h); if (p.face) head.scale.set(...p.face);
@@ -191,7 +210,7 @@ export function person(p) {
     box(legs, .33, .2, .54, p.pe, s * .25, -1.38, .86, .09); box(legs, .35, .06, .57, p.pe === '#f4f1e6' ? '#c9cdd0' : '#f4f1e6', s * .25, -1.485, .86, .025);
   }
   const seat = new T.Group(); seat.position.y = -.15; if (p.largo) seat.scale.z = 1.2; chair(seat); legs.add(seat); g.add(legs);
-  for (const s of [-1, 1]) { const a = new T.Group(), nu = p.bare || p.um; a.position.set(s * (p.largo ? .43 * L : .53), .2, .08); { const w = p.largo ? 1.45 : 1; a.scale.set(w, 1, w); } box(a, nu ? .23 : .27, .5, nu ? .24 : .28, nu ? k : p.shirt, 0, -.16, 0, .11); box(a, .2, .55, .2, k, 0, -.5, 0, .09); ball(a, .15, k, 0, -.82, 0); a.rotation.set(-1.22, 0, s * -.32); g.add(a); arms.push(a); }
+  for (const s of [-1, 1]) { const a = new T.Group(), nu = p.bare || p.um || p.tomara; a.position.set(s * (p.largo ? .43 * L : .53), .2, .08); { const w = p.largo ? 1.45 : 1; a.scale.set(w, 1, w); } box(a, nu ? .23 : .27, .5, nu ? .24 : .28, nu ? k : p.shirt, 0, -.16, 0, .11); box(a, .2, .55, .2, k, 0, -.5, 0, .09); ball(a, .15, k, 0, -.82, 0); a.rotation.set(-1.22, 0, s * -.32); g.add(a); arms.push(a); }
   g.userData = { p, legs, head, arms, eyes, brows, mouth, torso, t: Math.random() * 9, blink: 2, act: null, mood: 0, talk: 0, fold: 0, look: 0 };
   return g;
 }
@@ -347,17 +366,28 @@ export function createScene(canvas, cen) {
     const pr = new T.Group(); pr.position.set(.46 * S.rx, 0, -.58 * S.rz); cyl(pr, .3, .2, .08, '#f4f1e6', 0, .04, 0, 24); for (let i = 0; i < 16; i++) ball(pr, .05, '#c98b45', Math.cos(i * 2.4) * .05 * Math.sqrt(i), .1, Math.sin(i * 2.4) * .05 * Math.sqrt(i), 1.4, 1, 1); props.add(pr);
     // câmera: cabe a mesa inteira com as cabeças
     const fov = cam.fov * Math.PI / 180, need = S.rx + (S.portrait ? 1.2 : .72) - (S.pad ? .5 : 0);
-    const dir = new T.Vector3(S.pad ? .1 : .05, S.portrait ? .36 : .25, 1).normalize(), look = new T.Vector3(0, S.portrait ? .45 : .66, S.portrait ? -.1 : -.3);
+    const dir = new T.Vector3(S.pad ? .1 : .05, S.portrait ? .52 : .42, 1).normalize(), look = new T.Vector3(0, S.portrait ? .45 : .66, S.portrait ? -.1 : -.3);
     const dist = Math.max(S.pad ? 5.6 : S.portrait ? 7.2 : 6.3, need / (Math.tan(fov / 2) * asp)) / vis;
     cam.aspect = w / h; S.cam = look.clone().addScaledVector(dir, dist * 1.02); S.look = look; cam.setViewOffset(w, h, 0, (ui - S.pad) / 2, w, h);
     cam.updateProjectionMatrix(); place();
   }
   const far = (i, o) => { const a = angle(i); return a < 0 ? a + o : a - o; }; // desvia para o fundo, longe das cartas da mesa
   const bz = () => S.portrait ? 1.12 : .82;
-  const TILT = .62, bpos = i => new T.Vector3((i - 2) * .69, .02 + Math.sin(TILT) * .44, bz()); // apoiadas, viradas para quem joga
+  // cartas deitadas na mesa: CM = as jogadas, CB = as cinco do poker
+  const CM = .6, CB = .74, bpos = i => new T.Vector3((i - 2) * .69 * CB, .012, bz());
   const hpos = (i, k, open) => { const a = angle(i), p = at(a, open ? .66 : .7, .015 + k * .012); const s = open ? .3 : S.K > 2 ? .09 : .16; p.x += (2 * k - S.K + 1) * s; return p; };
-  // carta jogada fica entre o centro e quem jogou, apoiada para dar leitura; i = null é a vira
-  const tpos = i => { const p = i == null ? new T.Vector3(0, 0, .15) : i < 0 ? new T.Vector3(0, 0, S.rz * .56) : at(angle(i), .32 + .22 * Math.min(1, Math.abs(angle(i)))); p.y = .02 + Math.sin(TILT) * .44 * .9; return p; };
+  // carta jogada para entre o centro e quem jogou; i = null é a vira. x.j = o desvio de cada arremesso
+  const tpos = (i, j) => { const p = i == null ? new T.Vector3(0, 0, -.08) : i < 0 ? new T.Vector3(0, 0, S.rz * .56) : at(angle(i), .36 + .16 * Math.min(1, Math.abs(angle(i)))); p.y = .012; if (j) { p.x += j.x; p.z += j.z; p.y += j.n * .01; } return p; };
+  const jeito = () => ({ x: (Math.random() - .5) * .1, z: (Math.random() - .5) * .08, r: (Math.random() - .5) * .5, n: S.tb.length });
+  // arremesso: sobe em arco girando, bate na mesa antes do ponto final, quica baixinho e escorrega até o atrito parar
+  function lanca(c, to, ry, ms, alto = .75) {
+    const o = c.position.clone(), z0 = c.rotation.z, x0 = c.rotation.x, d = to.clone().sub(o).setY(0), cai = to.clone().addScaledVector(d, -.2), giro = (Math.random() < .5 ? -1 : 1) * (2.2 + Math.random() * 1.6), bat = .52, tor = (Math.random() - .5) * .5; ms *= 1.55;
+    return tween(ms, k => {
+      if (k < bat) { const e = k / bat, h = 4 * e * (1 - e); c.position.lerpVectors(o, cai, e); c.position.y = o.y + (to.y - o.y) * e * e + alto * h * (.55 + .45 * (1 - e)); c.rotation.set(x0 * (1 - e) - .5 * h, ry + giro * (1 - e), z0 * (1 - e * e) + tor * e); }
+      else { const e = (k - bat) / (1 - bat), f = 1 - (1 - e) ** 3, q = Math.max(0, 1 - e * 1.7); c.position.lerpVectors(cai, to, f); c.position.y = to.y + Math.abs(Math.sin(e * Math.PI * 2.6)) * .1 * q * q + Math.abs(tor) * .31 * CM * q; c.rotation.set(0, ry - giro * .1 * Math.sin(f * Math.PI), tor * q * Math.cos(e * 15)); }
+      if (k >= 1) { c.position.copy(to); c.rotation.set(0, ry, 0); }
+    });
+  }
   const betp = i => i < 0 ? new T.Vector3(0, 0, S.rz * .8) : at(far(i, .2), .5);
   // copinhos de pinga: dois de fundo, ao lado de cada pessoa. O índice k conta do último a ser bebido
   const dpos = (i, k) => { const a = i < 0 ? 0 : far(i, -.3), p = i < 0 ? new T.Vector3(1.02, 0, S.rz * .74) : at(a, .85), c = (k >> 1) * .27, f = (k & 1) * .27; if (i < 0) { p.x += c; p.z -= f; } else { const l = angle(i) < 0 ? -1 : 1, n = Math.hypot(p.x, p.z); p.x += l * Math.cos(a) * c - p.x / n * f; p.z += l * Math.sin(a) * c - p.z / n * f; } return p; };
@@ -366,7 +396,7 @@ export function createScene(canvas, cen) {
   const alto = (i, o) => { const k = 1 - o.n / o.l.length; if (i < 0) S.tonto = k; else if (S.seats[i]) S.seats[i].g.userData.tonto = k; };
   function place() { // reposiciona tudo ao mudar a tela
     for (const i in S.doses) S.doses[i].l.forEach((c, k) => { const p = dpos(+i, k); c.position.set(p.x, c.children[1].visible ? 0 : .28, p.z); }); for (const i in S.pal) if (S.pal[i]) S.pal[i].position.copy(ppos(+i));
-    S.board.forEach((c, i) => c.position.copy(bpos(i))); S.tb.forEach(x => x.c.position.copy(tpos(x.i)));
+    S.board.forEach((c, i) => c.position.copy(bpos(i))); S.tb.forEach(x => x.c.position.copy(tpos(x.i, x.j)));
     for (const i in S.hole) S.hole[i].forEach((c, k) => c.position.copy(hpos(+i, k, c.userData.open)));
     for (const i in S.bets) S.bets[i].position.copy(betp(+i)); if (S.pot) S.pot.position.copy(potp()); if (S.dealer != null) lemon.position.copy(lem(S.dealer));
   }
@@ -382,15 +412,15 @@ export function createScene(canvas, cen) {
     clear() { play.clear(); S.board = []; S.tb = []; S.hole = {}; S.bets = {}; S.pot = null; S.pal = {}; },
     dealer(i) { S.dealer = i; lemon.visible = true; return move(lemon, lem(i), 350, .4); },
     dealTo(i, k, ms) { const c = card(); c.rotation.set(0, 0, 0); c.position.copy(S.dealer != null ? lem(S.dealer) : new T.Vector3()); c.position.y = .2; if (i < 0) { play.add(c); return move(c, new T.Vector3(k * .3 - .15, .4, S.rz + 1.6), ms, .5).then(() => play.remove(c)); } c.scale.setScalar(.72); play.add(c); (S.hole[i] ??= []).push(c); return move(c, hpos(i, k), ms, .5, [0, -angle(i) * .6 + (k ? -.12 : .12), 0]); },
-    vira(x, ms) { S.tb = S.tb.filter(o => { if (o.i === null) play.remove(o.c); return o.i !== null; }); const c = card(x); c.position.copy(S.dealer != null ? lem(S.dealer) : new T.Vector3()); c.position.y = .3; c.rotation.z = Math.PI; c.scale.setScalar(.9); play.add(c); S.tb.push({ i: null, c }); return move(c, tpos(null), ms, .7, [TILT, 0, 0]); },
-    joga(i, x, h, ms) { const o = (S.hole[i] || []).pop(), c = card(h ? null : x); c.scale.setScalar(.9); if (o) { c.position.copy(o.position); play.remove(o); } else c.position.set(0, .5, S.rz + 1.3); if (i >= 0 && !h) c.rotation.z = Math.PI; play.add(c); S.tb.push({ i, c }); return move(c, tpos(i), ms, .6, [TILT, 0, 0]); },
+    vira(x, ms) { S.tb = S.tb.filter(o => { if (o.i === null) play.remove(o.c); return o.i !== null; }); const c = card(x); c.position.copy(S.dealer != null ? lem(S.dealer) : new T.Vector3()); c.position.y = .2; c.rotation.z = Math.PI; c.scale.setScalar(CM); play.add(c); const j = { x: 0, z: 0, r: .12, n: 0 }; S.tb.push({ i: null, c, j }); return lanca(c, tpos(null, j), j.r, ms, .5); },
+    joga(i, x, h, ms) { const o = (S.hole[i] || []).pop(), c = card(h ? null : x); c.scale.setScalar(CM); if (o) { c.position.copy(o.position); play.remove(o); } else c.position.set(0, .5, S.rz + 1.3); if (i >= 0 && !h) c.rotation.z = Math.PI; play.add(c); const j = jeito(); S.tb.push({ i, c, j }); return lanca(c, tpos(i, j), j.r + (i < 0 ? 0 : -angle(i) * .22), ms); },
     // destaca a carta que levou (w = lugar; null = empate) e depois recolhe
     leva(w) { for (const x of S.tb) if (x.i != null && x.i !== w) x.c.material = x.c.material.map((m, k) => k === 2 ? (m.userData.dim ??= Object.assign(m.clone(), { color: new T.Color('#9b937e') })) : m); },
-    recolhe(w, ms) { const l = S.tb.filter(x => x.i != null); S.tb = S.tb.filter(x => x.i == null); const to = w == null ? new T.Vector3(0, .05, -.2) : w < 0 ? new T.Vector3(0, .2, S.rz + 1.4) : at(angle(w), .95, .1); return Promise.all(l.map(x => move(x.c, to, ms, .3).then(() => play.remove(x.c)))); },
+    recolhe(w, ms) { const l = S.tb.filter(x => x.i != null); S.tb = S.tb.filter(x => x.i == null); const to = w == null ? new T.Vector3(0, .05, -.2) : w < 0 ? new T.Vector3(0, .2, S.rz + 1.4) : at(angle(w), .95, .1); return Promise.all(l.map(x => move(x.c, to, ms, .12, [0, Math.random() * 1.6 - .8, 0]).then(() => play.remove(x.c)))); },
     muck(i) { const cs = S.hole[i] || []; delete S.hole[i]; return Promise.all(cs.map(c => move(c, potp().setY(.02), 380, .3).then(() => play.remove(c)))); },
     reveal(i, cards) { return Promise.all((S.hole[i] || []).map((o, k) => { const c = card(cards[k]); c.userData.open = true; c.position.copy(o.position); c.rotation.set(0, 0, Math.PI); play.remove(o); play.add(c); S.hole[i][k] = c; c.scale.setScalar(.8); return move(c, hpos(i, k, true), 480, .7, [.12, 0, 0]); })); },
-    board(cs, ms) { return Promise.all(cs.map((x, n) => { const i = S.board.length, c = card(x); c.position.set(0, .3, -S.rz * .6); c.rotation.z = Math.PI; play.add(c); S.board.push(c); return new Promise(r => setTimeout(() => move(c, bpos(i), ms, .7, [TILT, 0, 0]).then(r), n * ms * .45)); })); },
-    glow(cards, all) { S.board.forEach((c, i) => { const on = !cards || cards.includes(all[i]); c.position.y = bpos(i).y + (on && cards ? .1 : 0); c.material = c.material.map((m, k) => k === 2 && !on ? (m.userData.dim ??= Object.assign(m.clone(), { color: new T.Color('#9b937e') })) : m); }); },
+    board(cs, ms) { return Promise.all(cs.map((x, n) => { const i = S.board.length, c = card(x); c.position.set(0, .3, -S.rz * .6); c.rotation.z = Math.PI; c.scale.setScalar(CB); play.add(c); S.board.push(c); return new Promise(r => setTimeout(() => lanca(c, bpos(i), (Math.random() - .5) * .07, ms, .35).then(r), n * ms * .45)); })); },
+    glow(cards, all) { S.board.forEach((c, i) => { const on = !cards || cards.includes(all[i]); c.position.y = bpos(i).y + (on && cards ? .06 : 0); c.material = c.material.map((m, k) => k === 2 && !on ? (m.userData.dim ??= Object.assign(m.clone(), { color: new T.Color('#9b937e') })) : m); }); },
     bet(i, n, bb, ms) { if (S.bets[i]) play.remove(S.bets[i]); if (!n) { delete S.bets[i]; return; } const g = caps(n, bb); S.bets[i] = g; play.add(g); g.position.copy(i < 0 ? new T.Vector3(0, .1, S.rz + .8) : at(angle(i), .95, .1)); return move(g, betp(i), ms, .35); },
     async collect(pot, bb, ms) { const b = Object.values(S.bets); S.bets = {}; await Promise.all(b.map(g => move(g, potp(), ms, .2).then(() => play.remove(g)))); if (S.pot) play.remove(S.pot); S.pot = pot ? caps(pot, bb) : null; if (S.pot) { S.pot.position.copy(potp()); play.add(S.pot); } },
     async award(i, n, bb, ms) { const g = caps(n, bb); g.position.copy(potp()); play.add(g); if (S.pot) { play.remove(S.pot); S.pot = null; } await move(g, i < 0 ? new T.Vector3(0, .2, S.rz + 1.4) : at(angle(i), .95), ms, .6); play.remove(g); },
@@ -421,7 +451,7 @@ export function createScene(canvas, cen) {
     set(i, o) { if (S.seats[i]) Object.assign(S.seats[i].g.userData, o); },
     gone(i, now) { const g = S.seats[i].g; if (now) { g.visible = false; return; } return tween(700, k => { g.position.y = -2.6 * k * k; }).then(() => { g.visible = false; }); },
     lookAt(i) { S.seats.forEach((s, j) => { const u = s.g.userData, p = i < 0 ? new T.Vector3(0, 0, 5) : S.seats[i]?.g.position; if (!p || j === i) { u.lookTo = 0; return; } let a = Math.atan2(p.x - s.g.position.x, p.z - s.g.position.z) - s.g.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); u.lookTo = Math.max(-.75, Math.min(.75, a)) * .7; }); },
-    screen(i, what) { if (what === 'bet') v.copy(betp(i)).setY(.35); else if (what === 'pot') v.copy(potp()).setY(.1); else if (what === 'vale') v.set(0, 0, S.tb.some(x => x.i == null) ? .5 : .1); else { const g = S.seats[i].g; v.set(g.userData.bx, 0, g.userData.bz).setY(what === 'top' ? 1.95 * g.scale.x : .02); } v.project(cam); return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight]; },
+    screen(i, what) { if (what === 'bet') v.copy(betp(i)).setY(.35); else if (what === 'pot') v.copy(potp()).setY(.1); else if (what === 'vale') v.set(0, 0, S.tb.some(x => x.i == null) ? .46 : .02); else { const g = S.seats[i].g; v.set(g.userData.bx, 0, g.userData.bz).setY(what === 'top' ? (g.userData.cai ? 1.1 : 2.02) * g.scale.x : .02); } v.project(cam); return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight]; },
     portraits(list) {
       const c = document.createElement('canvas'), r = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(224, 224, false); r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.1;
       const s = new T.Scene(), k = new T.PerspectiveCamera(24, 1, .1, 30); s.environment = room(r); s.environmentIntensity = .5; s.add(new T.HemisphereLight('#fff', '#a65', .95)); const b = new T.DirectionalLight('#9ccaff', 1.6); b.position.set(4, 3, -4); s.add(b); const l = new T.DirectionalLight('#fff0da', 2.1); l.position.set(-2, 4, 5); s.add(l); k.position.set(.5, 1.4, 5.7); k.lookAt(0, 1.18, 0);

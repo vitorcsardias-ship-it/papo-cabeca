@@ -47,7 +47,11 @@ function frame() {
   const ocup = [], cabe = (e, [x, y]) => { // a aposta desce até não tapar nenhuma placa nem outra aposta
     const w = e.firstChild.offsetWidth / 2, h = e.firstChild.offsetHeight; for (let n = 0; n < 4; n++) { const o = ocup.find(o => Math.abs(o[0] - x) < o[2] + w + 3 && y < o[1] + o[3] + 3 && o[1] < y + h + 3); if (!o) break; y = o[1] + o[3] + 4; } ocup.push([x, y, w, h]); put(e, [x, y]);
   };
-  tags.forEach((t, i) => { let [x, y] = sc.screen(i); const w = t.plate.firstChild.offsetWidth / 2; put(t.plate, [x, y]); put(t.top, sc.screen(i, 'top')); ocup.push([Math.max(w + 4, Math.min(innerWidth - w - 4, x)), y, w, t.plate.firstChild.offsetHeight]); });
+  // o que está preso no alto da tela: placar e faixa das cartas. O nome desvia para baixo
+  const FIXO = ['tento', 'naMesa'].map(k => { const e = $(k), r = e.hidden ? null : e.getBoundingClientRect(); return r && r.width && r.top < 110 ? { x: r.left + r.width / 2, w: r.width / 2, b: r.bottom } : null; }).filter(Boolean);
+  // o nome fica em cima da cabeça, nunca na mesa; se duas placas se encostam, a de trás sobe
+  const nomes = tags.map((t, i) => { const [x, y] = sc.screen(i, 'top'), w = t.plate.firstChild.offsetWidth / 2, h = t.plate.firstChild.offsetHeight; return { t, w, h, x: Math.max(w + 4, Math.min(innerWidth - w - 4, x)), y: y - h }; }).sort((a, b) => b.y - a.y);
+  nomes.forEach((a, k) => { if (a.w) for (let n = 0; n < 4; n++) { const o = nomes.slice(0, k).find(o => o.w && Math.abs(o.x - a.x) < o.w + a.w + 3 && a.y < o.y + o.h + 3 && o.y < a.y + a.h + 3); if (!o) break; a.y = o.y - a.h - 4; } for (const o of FIXO) if (Math.abs(o.x - a.x) < o.w + a.w + 4 && a.y < o.b + 4) a.y = o.b + 4; a.y = Math.max(50, a.y); put(a.t.plate, [a.x, a.y]); put(a.t.top, [a.x, a.y - 4]); });
   tags.forEach((t, i) => { if (t.bet.firstChild.firstChild) cabe(t.bet, sc.screen(i, 'bet')); });
   put(tags.me.bet, sc.screen(-1, 'bet')); put(potTag, sc.screen(0, VZ() ? 'vale' : 'pot'));
 }
@@ -66,6 +70,7 @@ function draw() {
   $('euFichas').textContent = me.allin && G.live ? 'Tudo na mesa' : me.stack;
   $('cartas').innerHTML = me.cards.map(c => cardEl(c, 'button')).join(''); $('cartas').classList.toggle('fold', me.fold);
   $('mao').textContent = G.espia ? 'Você está assistindo. Entra na próxima partida, ou antes se abrir lugar.' : !G.in[0] ? 'Suas tampinhas acabaram. Agora é só assistir.' : !me.cards.length ? '' : me.fold ? 'Você correu desta mão.' : handName(score([...me.cards, ...t.board])) + (G.nextCard != null ? `. Próxima na mesa: ${VAL[G.nextCard >> 2]}${SUIT[G.nextCard & 3]}` : '');
+  const nm = $('naMesa'); nm.hidden = !G.live || !t.board.length; nm.classList.add('cheia'); nm.replaceChildren(...t.board.map(c => { const e = line('jg1', ''); e.innerHTML = cardEl(c, 'span'); return e; }));
   if (!G.deadline) $('info').textContent = `Mão ${G.hand}, blinds ${t.sb}/${t.bb}`;
   const my = G.live && t.phase === 'bet' && t.turn === 0 && G.input;
   $('bMut').hidden = !G.mut; $('bMut').textContent = `Mutreta (${G.m[0]})`; $('bMut').disabled = !my || G.busy || !G.m[0] || G.used[0]; $('bPapo').disabled = G.espia || G.taunted || (!ONLINE() && (!G.live || me.fold));
@@ -604,7 +609,7 @@ function menu() {
   run++; G = null; skip = false; quit(); home(); $('escolha').hidden = false; $('online').hidden = true;
   $('bCont').hidden = !load('game'); lobby(); $('placar').textContent = rec.v + rec.d ? `Mesas vencidas: ${rec.v} de ${rec.v + rec.d}` : ''; ui();
 }
-function preview() { sc.seat(PEOPLE.filter(p => p.id !== opt.me)); }
+function preview() { sc.seat(PEOPLE.filter(p => p.id !== opt.me).slice(-6)); }
 function setup() {
   $('gente').innerHTML = PEOPLE.map(p => `<button role="radio" id="p-${p.id}"><img src="${img[p.id]}" alt="">${p.n}</button>`).join('');
   const sync = () => { PEOPLE.forEach(p => $('p-' + p.id).setAttribute('aria-checked', p.id === opt.me)); $('bio').textContent = BY[opt.me].bio; $('nome').placeholder = BY[opt.me].n; tellMe(); const tr = TR(opt.mode); $('qtdL').textContent = tr ? 'Formato' : 'Adversários'; $('modoF').hidden = opt.mode !== 'poker'; $('regF').hidden = opt.mode === 'poker'; $('reg').replaceChildren(...regBtns(() => sync())); $('regD').textContent = opt.mode !== 'capote' ? '' : opt.reg.e ? `Cada pessoa recebe uma carta com habilidade por rodada: ${ESP.slice(1).map(e => e.n.toLowerCase()).join(', ')}.` : 'Só o baralho e o palpite, como na mesa do bar.'; $('qtd').replaceChildren(...(tr ? [1, 3] : [1, 2, 3, 4, 5, 6]).map(n => { const b = btn(tr ? (n > 1 ? 'Em duplas' : '1 contra 1') : n, () => { setN(n); sync(); }); b.setAttribute('aria-pressed', n === N()); return b; }));
