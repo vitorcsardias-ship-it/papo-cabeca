@@ -55,6 +55,7 @@
         <button id="bCont" hidden>Continuar partida</button>
         <button id="bAmigos">Jogar com a turma</button>
         <button id="bSolo">Contra o computador</button>
+        <button id="bRank"><span>Ranking da turma<small id="rkLider"></small></span><i class="ft"><img id="rkImg" alt="" hidden></i></button>
         <button id="bQuem"><img id="qImg" alt=""><span><small>Você é</small><b id="qNome"></b></span><em>Trocar</em></button>
         <p id="rede" role="status"></p>
         <p id="placar"></p>
@@ -69,6 +70,14 @@
           <fieldset id="modoF"><legend>Mutreta</legend><div id="modo" class="seg"></div></fieldset>
         </div>
         <div class="go"><button class="volta">Voltar</button><button id="bJogar" class="sim">Começar</button></div>
+      </div>
+      <div data-t="rank" hidden>
+        <h2 id="rkH">Ranking da turma</h2>
+        <div id="rkF" class="seg" role="group" aria-label="Qual jogo conta"></div>
+        <div id="podio" aria-hidden="true"></div>
+        <ol id="rkL"></ol>
+        <p id="rkP" role="status"></p>
+        <div class="go"><button class="volta sim">Voltar</button></div>
       </div>
       <div data-t="quem" hidden>
         <h2 id="qH">Quem é você na mesa?</h2>

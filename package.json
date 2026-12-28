@@ -5,6 +5,6 @@
   "description": "Poker de boteco em 3D para jogar com amigos",
   "type": "module",
   "engines": { "node": ">=22" },
-  "scripts": { "start": "node server.js", "test": "node test/poker.mjs && node test/vazas.mjs && node test/sala.mjs" },
+  "scripts": { "start": "node server.js", "test": "node test/poker.mjs && node test/vazas.mjs && node test/ranking.mjs && node test/sala.mjs" },
   "dependencies": { "ws": "^8.18.0" }
 }

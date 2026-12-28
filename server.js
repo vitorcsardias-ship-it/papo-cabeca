@@ -1,10 +1,12 @@
-// Entrega o jogo e liga as pessoas da mesma sala. Não guarda nada: tudo some quando a sala esvazia.
+// Entrega o jogo e liga as pessoas da mesma sala. As salas somem quando esvaziam.
+// O ranking fica só na memória: quando o servidor reinicia, os aparelhos da turma devolvem as partidas que guardaram.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { WebSocketServer } from 'ws';
+import { valida, poda } from './public/ranking.js';
 
 const PORT = process.env.PORT || 3000, ROOT = path.join(import.meta.dirname, 'public');
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
@@ -41,6 +43,12 @@ function leave(ws, r) {
   ws.rooms.delete(r); const m = rooms.get(r); if (m?.get(ws.peer)?.ws !== ws) return; // já voltou por outra conexão
   m.delete(ws.peer); if (m.size) cast(r, { t: 'x', r, p: ws.peer }); else rooms.delete(r);
 }
+let partidas = new Map(); // ranking: código -> partida
+function recebe(l) { // só entra o que é novo e está inteiro; todo mundo fica sabendo na hora
+  if (!Array.isArray(l)) return; const novas = l.slice(0, 40).map(m => valida(m)).filter(m => m && !partidas.has(m.i)); if (!novas.length) return;
+  for (const m of novas) partidas.set(m.i, m); partidas = new Map(poda([...partidas.values()]).map(m => [m.i, m]));
+  const s = JSON.stringify({ t: 'mais', l: novas }); for (const ws of wss.clients) if (ws.peer && ws.readyState === 1) ws.send(s);
+}
 const wss = new WebSocketServer({ server, path: '/sala', maxPayload: 8192 });
 wss.on('connection', (ws, q) => {
   // páginas de outros endereços não usam este servidor
@@ -51,7 +59,8 @@ wss.on('connection', (ws, q) => {
     if (++ws.n > LIM.porSegundo * 5) return ws.close(1008);
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== 'object') return;
-    if (m.t === 'oi') { if (!ws.peer && typeof m.s === 'string' && typeof m.a === 'string' && m.s.length >= 16) { ws.by = id('pessoa:' + m.s); ws.peer = id('aba:' + m.s + ':' + m.a); say(ws, { t: 'eu', p: ws.peer, by: ws.by }); } return; }
+    if (m.t === 'oi') { if (!ws.peer && typeof m.s === 'string' && typeof m.a === 'string' && m.s.length >= 16) { ws.by = id('pessoa:' + m.s); ws.peer = id('aba:' + m.s + ':' + m.a); say(ws, { t: 'eu', p: ws.peer, by: ws.by }); say(ws, { t: 'rank', l: [...partidas.values()] }); } return; }
+    if (m.t === 'mais') { if (ws.peer) recebe(m.l); return; }
     if (!ws.peer || typeof m.r !== 'string' || !/^[a-z0-9-]{1,40}$/.test(m.r)) return;
     if (m.t === 'entra') {
       const room = rooms.get(m.r) || new Map(); if (!ws.rooms.has(m.r) && (ws.rooms.size >= LIM.salas || (room.size >= LIM.porSala && !room.has(ws.peer)))) return say(ws, { t: 'nao', r: m.r });

@@ -4,6 +4,7 @@ import * as snd from './sound.js';
 import { connect, seal, open, pub, cid } from './net.js';
 import { MODES, novaMesa, regra, ESP, DOSES, PONTOS, VIDAS } from './vazas.js';
 import { rodadas } from './modos.js';
+import { tabela, valida, VITORIA, PRESENCA } from './ranking.js';
 
 const $ = id => document.getElementById(id), pick = a => a[Math.random() * a.length | 0];
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('papo.' + k)) ?? d; } catch { return d; } };
@@ -410,13 +411,34 @@ function startOnline() {
 async function hostLoop() {
   await wait(50);
   for (;;) {
-    const t = G.t; hostSync(); if (G?.t !== t) throw STOP;
+    const t = G.t; hostSync(); if (G?.t !== t) throw STOP; G.hum ??= {}; G.ids.forEach((c, i) => { if (!i || G.who[i]) G.hum[i] = G.who[i]?.ch || c; });
     for (const p of O.queue || []) { const i = t.p.findIndex((q, j) => j && vivo(q) && !G.who[j]); if (i > 0) { G.who[i] = p; G.nm = G.ids.map((_, k) => k === i ? p.nm : nameOf(k)); G.nm = uniq(G.nm.map(x => [0, 0, x])).map(x => x[2]); G.extra.push([i, 'Cheguei! Agora quem joga sou eu.']); } } O.queue = [];
     for (let i = 0; i < t.p.length; i++) if (G.in[i] && !vivo(t.p[i])) await leaveSeat(i);
     const fim = TR(G.mode) && t.p.some(p => p.stack >= t.fim), al = t.p.map((p, i) => i).filter(i => vivo(t.p[i]));
-    if (fim || al.length === 1 || !al.some(i => !i || G.who[i])) { const w = al.reduce((a, b) => t.p[b].stack > t.p[a].stack ? b : a); send(['w', w, G.est.map(e => [e.g, e.t, e.c, e.z, e.x])]); await champion(w); O.said = ''; O.list = O.list.filter(x => live(x.peer)); O.room.presence({ log: null }).catch(() => {}); toWait(); return; }
+    if (fim || al.length === 1 || !al.some(i => !i || G.who[i])) { const w = al.reduce((a, b) => t.p[b].stack > t.p[a].stack ? b : a); send(['w', w, G.est.map(e => [e.g, e.t, e.c, e.z, e.x])]); marca(w); await champion(w); O.said = ''; O.list = O.list.filter(x => live(x.peer)); O.room.presence({ log: null }).catch(() => {}); toWait(); return; }
     await hand();
   }
+}
+// ---------- ranking: quem comanda a mesa registra a partida, e só vale com duas pessoas ou mais ----------
+function marca(w) {
+  const p = [...new Set(Object.values(G.hum || {}))], g = G.ids.map((_, k) => k).filter(k => (TR(G.mode) ? k % 2 === w % 2 : k === w) && (!k || G.who[k])).map(k => G.hum[k]);
+  const m = valida({ i: `${O.code}-${G.gid}`, t: Date.now(), g: G.mode, p, w: [...new Set(g)] }); if (m) self.PAPO?.rank?.poe(m);
+}
+let rkJ = ''; const rkLista = () => (self.PAPO?.rank?.lista() || self.PAPO?.exemplo || []).filter(m => valida(m));
+const vezes = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`;
+function ranking() {
+  const g = tabela(rkLista()), li = g.n ? g.l[0] : null; $('rkImg').hidden = !li; if (li) $('rkImg').src = img[li.id]; $('rkLider').textContent = li ? `${BY[li.id].n} na frente, com ${vezes(li.pts, 'ponto')}` : 'Ninguém pontuou ainda';
+  if ($('menu').dataset.t !== 'rank') return;
+  const { l, n, ultima: u } = tabela(rkLista(), rkJ), foto = id => { const f = line('ft', ''), m = document.createElement('img'); m.src = img[id]; m.alt = ''; f.append(m); return f; };
+  $('rkF').replaceChildren(...[['', 'Geral'], ['poker', 'Poker'], ['truco', 'Truco'], ['capote', 'Capote']].map(([k, s]) => { const b = btn(s, () => { rkJ = k; ranking(); preview(); }); b.setAttribute('aria-pressed', k === rkJ); return b; }));
+  const top = l.slice(0, 3).filter(x => x.n); $('podio').hidden = !top.length;
+  $('podio').replaceChildren(...[1, 0, 2].filter(k => top[k]).map(k => { const e = line('lugar l' + (k + 1), ''); e.append(foto(top[k].id), line('nm', BY[top[k].id].n), line('dg', k + 1)); return e; }));
+  $('rkL').replaceChildren(...l.map((x, k) => {
+    const e = document.createElement('li'), q = line('q', BY[x.id].n), s = document.createElement('small'); s.textContent = x.n ? `${vezes(x.v, 'vitória')} em ${vezes(x.n, 'partida')}` : 'Ainda não jogou'; q.append(s); if (x.id === opt.me) e.className = 'eu';
+    const mv = line('mv ' + (x.s > 0 ? 'sobe1' : 'desce1'), x.s ? (x.s > 0 ? '▲' : '▼') + Math.abs(x.s) : ''); if (x.s) mv.setAttribute('aria-label', x.s > 0 ? `subiu ${x.s}` : `desceu ${-x.s}`);
+    const p = line('pt', x.pts), u = document.createElement('small'); u.textContent = x.pts === 1 ? 'ponto' : 'pontos'; p.append(u); e.append(line('ps', x.n ? k + 1 : '–'), foto(x.id), q, mv, p); return e;
+  }));
+  $('rkP').textContent = (self.PAPO?.exemplo ? 'Exemplo: estes pontos são inventados. ' : '') + (u ? `Última partida: ${u.w.length ? u.w.map(c => BY[c].n).join(' e ') + (u.w.length > 1 ? ' ganharam' : ' ganhou') : 'o computador ganhou'} no ${MODES[u.g].n}. ` : '') + `Vitória vale ${VITORIA}, e jogar até o fim da partida vale ${PRESENCA}. Só conta partida online com duas pessoas ou mais.`;
 }
 async function champion(i) { const r = resumo(i); if (r.v) { rec.v++; save('rec', rec); } $('acoes').replaceChildren(); O.fim = r; await festa(r, 6500); }
 
@@ -609,19 +631,21 @@ const V = rodadas({ $, btn, line, talk, say, draw, wait, guard, pick, D, send, s
 // ---------- menu ----------
 function home() { document.body.dataset.modo = ''; $('tento').hidden = true; $('labels').replaceChildren(); $('flagra').hidden = $('festa').hidden = true; $('grito').classList.remove('vai'); sc.solta(); sc.doses(null); sc.S.pinga = false; say(''); if (dlg.open) dlg.close(); $('topo').hidden = $('mesa').hidden = true; $('menu').hidden = false; sc.clear(); $('menu').dataset.t = 'mesa'; preview(); }
 function tela(t) { // o menu mostra uma coisa por vez
-  $('menu').dataset.t = t; for (const e of $('escolha').children) e.hidden = e.dataset.t !== t; $('painel').scrollTop = 0; preview(); ui();
+  $('menu').dataset.t = t; for (const e of $('escolha').children) e.hidden = e.dataset.t !== t; $('painel').scrollTop = 0; preview(); ranking(); ui();
 }
 function menu() {
   run++; G = null; skip = false; quit(); home(); $('escolha').hidden = false; $('online').hidden = true;
   $('bCont').hidden = !load('game'); lobby(); $('placar').textContent = rec.v + rec.d ? `Mesas vencidas: ${rec.v} de ${rec.v + rec.d}` : ''; tela('inicio');
 }
-function preview() { const q = $('menu').dataset.t === 'quem'; sc.S.perto = q; sc.seat(q ? [BY[opt.me]] : PEOPLE.filter(p => p.id !== opt.me).slice(-6)); }
+function preview() {
+  if ($('menu').dataset.t === 'rank') { const l = tabela(rkLista(), rkJ).l.filter(x => x.n).map(x => x.id); if (l.length) { sc.S.perto = false; sc.seat([3, 1, 0, 2, 4].filter(k => l[k]).map(k => BY[l[k]])); return; } } // quem lidera senta no meio
+  const q = $('menu').dataset.t === 'quem'; sc.S.perto = q; sc.seat(q ? [BY[opt.me]] : PEOPLE.filter(p => p.id !== opt.me).slice(-6)); }
 function setup() {
   $('gente').innerHTML = PEOPLE.map(p => `<button role="radio" id="p-${p.id}"><img src="${img[p.id]}" alt="">${p.n}</button>`).join('');
   const sync = () => { PEOPLE.forEach(p => $('p-' + p.id).setAttribute('aria-checked', p.id === opt.me)); $('bio').textContent = BY[opt.me].bio; $('qImg').src = img[opt.me]; $('qNome').textContent = myName(); $('jD').textContent = MODES[opt.mode].d; $('nome').placeholder = BY[opt.me].n; tellMe(); const tr = TR(opt.mode); $('qtdL').textContent = tr ? 'Formato' : 'Adversários'; $('modoF').hidden = opt.mode !== 'poker'; $('regF').hidden = opt.mode === 'poker'; $('reg').replaceChildren(...regBtns(() => sync())); $('regD').textContent = opt.mode !== 'capote' ? '' : opt.reg.e ? `Cada pessoa recebe uma carta com habilidade por rodada: ${ESP.slice(1).map(e => e.n.toLowerCase()).join(', ')}.` : 'Só o baralho e o palpite, como na mesa do bar.'; $('qtd').replaceChildren(...(tr ? [1, 3] : [1, 2, 3, 4, 5, 6]).map(n => { const b = btn(tr ? (n > 1 ? 'Em duplas' : '1 contra 1') : n, () => { setN(n); sync(); }); b.setAttribute('aria-pressed', n === N()); return b; }));
     $('jogos').replaceChildren(...Object.entries(MODES).map(([k, m]) => { const b = btn('', () => { opt.mode = k; sync(); ui(); $('jogos').querySelector('[aria-checked=true]').focus({ preventScroll: true }); }); b.innerHTML = `<i>${{ poker: 'A♠', mineiro: '4♣', paulista: '3♠', capote: 'Q♥' }[k]}\ufe0e</i><b>${m.n}</b>`; b.dataset.k = k; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', k === opt.mode); return b; })); $('modo').replaceChildren(...[[true, 'Vale'], [false, 'Jogo limpo']].map(([v, s]) => { const b = btn(s, () => { opt.mut = v; sync(); }); b.setAttribute('aria-pressed', v === opt.mut); return b; })); save('opt', opt); }; setup.sync = sync;
   PEOPLE.forEach(p => $('p-' + p.id).onclick = () => { opt.me = p.id; sync(); preview(); }); sync();
-  $('nome').value = opt.nome; $('nome').oninput = () => { opt.nome = $('nome').value; $('qNome').textContent = myName(); save('opt', opt); clearTimeout(setup.t); setup.t = setTimeout(tellMe, 500); }; $('bAmigos').onclick = () => { snd.wake(); snd.set(opt); hush(); enter(Math.random().toString(36).slice(2, 8).padEnd(6, '0')); }; $('bSolo').onclick = () => tela('jogo'); $('bQuem').onclick = () => tela('quem'); $('escolha').querySelectorAll('.volta').forEach(b => { b.onclick = () => tela('inicio'); }); $('bJogar').onclick = () => { want = null; snd.wake(); snd.set(opt); newGame(); }; $('bCont').onclick = () => { want = null; snd.wake(); snd.set(opt); const s = load('game'); if (s) sit(s); else menu(); };
+  $('nome').value = opt.nome; $('nome').oninput = () => { opt.nome = $('nome').value; $('qNome').textContent = myName(); save('opt', opt); clearTimeout(setup.t); setup.t = setTimeout(tellMe, 500); }; $('bAmigos').onclick = () => { snd.wake(); snd.set(opt); hush(); enter(Math.random().toString(36).slice(2, 8).padEnd(6, '0')); }; $('bSolo').onclick = () => tela('jogo'); $('bRank').onclick = () => tela('rank'); self.PAPO?.rank?.on(() => { if (!$('menu').hidden) { ranking(); if ($('menu').dataset.t === 'rank') preview(); ui(); } }); $('bQuem').onclick = () => tela('quem'); $('escolha').querySelectorAll('.volta').forEach(b => { b.onclick = () => tela('inicio'); }); $('bJogar').onclick = () => { want = null; snd.wake(); snd.set(opt); newGame(); }; $('bCont').onclick = () => { want = null; snd.wake(); snd.set(opt); const s = load('game'); if (s) sit(s); else menu(); };
 }
 function ui() {
   const m = !$('menu').hidden, lado = m && matchMedia('(min-width:700px) and (orientation:landscape)').matches ? $('painel').offsetWidth : 0; // no computador o menu fica à esquerda

@@ -15,6 +15,9 @@ try {
   assert.equal(await open('segredo-de-fora-123', 'x', 'https://outro.site').catch(c => c), 1008);
   const h = await get('/'); assert.equal(h.statusCode, 200); assert(h.headers['content-security-policy']); assert.equal((await get('/', { 'if-none-match': h.headers.etag })).statusCode, 304);
   for (const u of ['/../server.js', '/%2e%2e/server.js', '/package.json']) assert.equal((await get(u)).statusCode, 404, u);
+  // ranking: aceita a partida uma vez só, avisa todo mundo e entrega a quem chega depois
+  const jogo = { i: 'mesa-abc1', t: Date.now(), g: 'poker', p: ['ana', 'vitor'], w: ['ana'], lixo: 1 }; const c = await open('segredo-da-carla-12'); c.go({ t: 'mais', l: [jogo, { ...jogo, i: 'mesa-abc2', p: ['ana'] }] }); c.go({ t: 'mais', l: [jogo] }); c.go({ t: 'mais', l: 'x' }); await z(80);
+  assert.equal(b.log.filter(m => m.t === 'mais').length, 1); assert.equal(b.log.at(-1).l.length, 1); assert(!('lixo' in b.log.at(-1).l[0])); const d = await open('segredo-do-diego-12'); await z(60); assert.deepEqual(d.log.find(m => m.t === 'rank').l.map(x => x.i), ['mesa-abc1']);
   console.log('sala ok');
 } finally { p.kill(); }
 process.exit(0);
