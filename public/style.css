@@ -234,3 +234,6 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
 @media(min-width:1000px) and (min-height:561px){[data-modo=vaza] #acoes button:not(.tampa){max-width:220px}}
 .plate .tc{display:none;font-style:normal;background:#fffdf4;color:#1a1a2a;border-radius:3px;box-shadow:0 0 0 1.5px #ffc21f;padding:0 4px;margin-left:6px;font-size:17px;line-height:1.25}.plate .tc.v{color:#c8261c}
 @media(orientation:portrait),(max-height:560px){.plate .tc{display:inline-block}}
+/* janela pequena e tablet: a ordem vira uma linha só, embaixo de tudo, para não tapar ninguém */
+@media(min-width:621px) and (max-width:999px) and (min-height:561px){#ordem,[data-modo=vaza] #tento:has(.rod)~#ordem{top:auto;bottom:6px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:7px;padding:4px 8px;white-space:nowrap}#ordem[hidden]{display:none!important}#ordem .seq b{min-width:20px;height:24px}#ordem .man b{min-width:33px}#ordem strong{font-size:13px}#ordem small:first-of-type{display:none}[data-modo=vaza] #mesa{padding-bottom:48px}}
+@media(min-width:621px) and (max-width:720px) and (min-height:561px){#ordem small{display:none}}
