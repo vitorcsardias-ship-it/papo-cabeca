@@ -25,6 +25,7 @@ button:disabled{opacity:.4;cursor:default}
 .tique{background:var(--r);color:#fff;border-radius:99px;padding:3px 11px;font-weight:700;font-size:14px;white-space:nowrap}
 .bet{font-weight:800;font-size:16px;color:#fff;background:rgba(20,8,4,.78);border-radius:99px;padding:0 10px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pote{background:var(--r)}
+.pote:empty{display:none}.pote .man{display:inline-flex;align-items:center;gap:5px}.pote.junto .man{margin-left:8px;padding-left:9px;border-left:2px solid rgba(255,255,255,.4)}.pote u{text-decoration:none;opacity:.8}.pote .man b{display:grid;place-items:center;min-width:26px;height:34px;margin:3px 0;padding:0 4px;border-radius:5px;background:#fffdf4;color:#1a1a2a;font-size:21px;line-height:1;box-shadow:0 0 0 2px #ffc21f}
 #aviso{position:fixed;left:50%;top:62px;transform:translateX(-50%);max-width:calc(100vw - 24px);width:max-content;text-align:center;font-weight:800;font-size:18px;line-height:1.25;background:var(--c);color:var(--ink);border-radius:12px;padding:8px 18px;transition:opacity .2s;box-shadow:0 3px 0 rgba(0,0,0,.35)}
 #aviso:empty{display:none}
 #flagra{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) rotate(-3deg);background:var(--r);color:#fff;font:400 26px Shrikhand,Georgia,serif;padding:16px 26px;box-shadow:0 0 0 5px var(--y),0 8px 0 5px rgba(0,0,0,.4)}

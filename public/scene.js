@@ -353,7 +353,7 @@ export function createScene(canvas, cen) {
   const FERRO = mat('#a9b0b5', { metalness: .85, roughness: .32 }); cyl(G, .16, .16, 2.1, FERRO, 0, -1.2, 0, 32); cyl(G, .9, 1, .1, FERRO, 0, -2.24, 0, 48);
   const CHOPP = phys('#f5ad1c', { transparent: true, opacity: .9, roughness: .06, clearcoat: 1, clearcoatRoughness: .03, emissive: '#7a3c00', emissiveIntensity: .35, envMapIntensity: 1.6 });
   const props = new T.Group(), play = new T.Group(), copos = new T.Group(); G.add(props, play, copos);
-  const VIDRO = phys('#dfeee9', { transparent: true, opacity: .13, roughness: .1, envMapIntensity: .3, depthWrite: false }), PINGA = phys('#a83c04', { roughness: .35, envMapIntensity: .3, emissive: '#7a2600', emissiveIntensity: .3 }), ARO = phys('#f4fbf8', { roughness: .2 }), aroG = new T.TorusGeometry(.112, .011, 8, 24);
+  const VIDRO = phys('#dfeee9', { transparent: true, opacity: .13, roughness: .1, envMapIntensity: .3, depthWrite: false }), VAZIO = phys('#e6f3ee', { transparent: true, opacity: .5, roughness: .15, envMapIntensity: .5, depthWrite: false }), PINGA = phys('#a83c04', { roughness: .35, envMapIntensity: .3, emissive: '#7a2600', emissiveIntensity: .3 }), ARO = phys('#f4fbf8', { roughness: .2 }), aroG = new T.TorusGeometry(.112, .011, 8, 24);
   const S = { seats: [], rx: 2.9, rz: 2.2, board: [], hole: {}, bets: {}, pot: null, K: 2, tb: [], doses: {}, tonto: 0, cai: 0, pinga: false, ui: 200, portrait: false, pad: 0, lado: 0, perto: false, onframe: null };
   const v = new T.Vector3();
   cenario(cen);
@@ -411,7 +411,14 @@ export function createScene(canvas, cen) {
   const boca = i => { if (i < 0) return new T.Vector3(.1, 1.1, S.rz + 2.3); const g = S.seats[i].g, z = g.scale.x; return new T.Vector3(g.position.x + Math.sin(g.rotation.y) * .72 * z, .92 * z, g.position.z + Math.cos(g.rotation.y) * .72 * z); };
   // copo na mão de quem bebe; e = quanto já virou
   const naMao = (g, e, c, w = 1) => { g.updateMatrixWorld(true); const p = g.userData.arms[1].localToWorld(new T.Vector3(0, -.9, .05)); const z = g.scale.x, y = g.rotation.y; p.y += (-.1 + .27 * e) * z; p.x += Math.sin(y) * .24 * e * z; p.z += Math.cos(y) * .24 * e * z; c.position.lerp(p, w); c.rotation.set(-1.95 * e * w, g.rotation.y, 0, 'YXZ'); };
-  const vazio = c => { c.children[1].visible = false; c.rotation.set(Math.PI, 0, 0, 'XYZ'); c.position.y = .28; };
+  const nivel = (c, f) => { const l = c.children[1]; l.visible = f > .02; l.scale.y = Math.max(.02, f); l.position.y = .22 - .1 * f; if (f < 1) c.children[0].material = VAZIO; };
+  // quem joga bebe na frente da câmera: a própria mão segura o copo
+  let meu = null; const frente = (c, x, y, z, r) => {
+    if (!meu) { meu = new T.Group(); meu.userData.k = S.pele; const k = SKIN(S.pele || '#d9a074'); ball(meu, .1, k, .04, .1, .07); box(meu, .15, 1.5, .15, k, .29, -.62, .13, .07).rotation.z = .32; copos.add(meu); }
+    cam.updateMatrixWorld(); c.position.copy(cam.localToWorld(new T.Vector3(x, y, z))); c.quaternion.copy(cam.quaternion).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), r));
+    meu.visible = true; meu.position.copy(cam.localToWorld(new T.Vector3(x, y, z))); meu.quaternion.copy(cam.quaternion);
+  };
+  const vazio = c => { c.children[0].material = VAZIO; c.children[1].visible = false; c.rotation.set(Math.PI, 0, 0, 'XYZ'); c.position.y = .28; };
   const alto = (i, o) => { const k = 1 - o.n / o.l.length; if (i < 0) S.tonto = k; else if (S.seats[i]) S.seats[i].g.userData.tonto = k; };
   function place() { // reposiciona tudo ao mudar a tela
     for (const i in S.doses) S.doses[i].l.forEach((c, k) => { const p = dpos(+i, k); c.position.set(p.x, c.children[1].visible ? 0 : .28, p.z); }); for (const i in S.pal) if (S.pal[i]) S.pal[i].position.copy(ppos(+i));
@@ -446,7 +453,7 @@ export function createScene(canvas, cen) {
     act(i, n, d = 1.6) { const s = S.seats[i]; if (s) s.g.userData.act = { n, d, k: 0 }; },
     // n copos cheios de um total; i = null tira todos
     doses(i, n, tot) {
-      if (i == null) { copos.clear(); S.doses = {}; S.tonto = S.cai = 0; return; } const v = S.doses[i]; if (v && v.n === n) return; v?.l.forEach(c => copos.remove(c));
+      if (i == null) { copos.clear(); meu = null; S.doses = {}; S.tonto = S.cai = 0; return; } const v = S.doses[i]; if (v && v.n === n) return; v?.l.forEach(c => copos.remove(c));
       const o = S.doses[i] = { n, l: Array.from({ length: tot }, (_, k) => { const c = new T.Group(); cyl(c, .115, .085, .28, VIDRO, 0, .14, 0, 18).castShadow = false; cyl(c, .108, .082, .2, PINGA, 0, .12, 0, 18); const ar = new T.Mesh(aroG, ARO); ar.rotation.x = Math.PI / 2; ar.position.y = .28; c.add(ar); c.position.copy(dpos(i, k)); if (k >= n) vazio(c); copos.add(c); return c; }) }; alto(i, o);
     },
     async bebe(i, q, ms) { // vira q copos, um de cada vez
@@ -454,8 +461,18 @@ export function createScene(canvas, cen) {
         const c = o.l[--o.n], k = o.n, s = S.seats[i], p = dpos(i, k); p.y = .28;
         if (s && !calm) {
           const u = s.g.userData, a = u.act = { n: 'bebe', d: Infinity, k: 0 }, de = c.position.clone();
-          await tween(ms, e => { if (u.act === a) a.k = Math.min(.999, e); if (e < .8) { naMao(s.g, step(.38, .52, e) * (1 - step(.7, .79, e)), c, 1); const g = step(.05, .2, e); if (g < 1) c.position.lerpVectors(de, c.position.clone(), g); if (e > .6) c.children[1].visible = false; de2.copy(c.position); } else { const g = step(.8, 1, e); c.position.lerpVectors(de2, p, g); c.position.y += Math.sin(g * Math.PI) * .15; c.rotation.set(Math.PI * g, 0, 0, 'XYZ'); } });
+          await tween(ms, e => { if (u.act === a) a.k = Math.min(.999, e); if (e < .8) { naMao(s.g, step(.38, .52, e) * (1 - step(.7, .79, e)), c, 1); const g = step(.05, .2, e); if (g < 1) c.position.lerpVectors(de, c.position.clone(), g); nivel(c, 1 - step(.46, .68, e)); de2.copy(c.position); } else { const g = step(.8, 1, e); c.position.lerpVectors(de2, p, g); c.position.y += Math.sin(g * Math.PI) * .15; c.rotation.set(Math.PI * g, 0, 0, 'XYZ'); } });
           if (u.act === a) { u.act = null; u.aperta = 0; } if (S.doses[i] !== o) return; vazio(c); c.position.copy(p); alto(i, o); continue;
+        }
+        if (i < 0) {
+          const de = c.position.clone(), q0 = c.quaternion.clone(), q1 = new T.Quaternion(), qf = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI);
+          await tween(ms, e => {
+            const g = step(0, .26, e), b = step(.34, .5, e), v = step(.8, 1, e); frente(c, .2 - .2 * b, -.3 + .06 * b, -1.7 + .6 * b, 1.95 * b); nivel(c, 1 - step(.46, .7, e));
+            if (g < 1) { q1.copy(c.quaternion); c.position.lerpVectors(de, de2.copy(c.position), g); c.quaternion.copy(q0).slerp(q1, g); }
+            if (v > 0) { c.position.lerp(p, v); c.quaternion.slerp(qf, v); }
+            meu.position.copy(c.position); meu.visible = g > .45 && v < .3; if (v > 0) meu.position.addScaledVector(cam.up, -v * 3);
+          });
+          if (meu) meu.visible = false; if (S.doses[i] !== o) return; c.position.copy(p); vazio(c); alto(i, o); continue;
         }
         await move(c, boca(i), ms * .34, .15); await tween(ms * .3, e => { c.rotation.x = -1.9 * e; if (e > .6) c.children[1].visible = false; }); if (S.doses[i] !== o) return; await move(c, p, ms * .3, .2); vazio(c); alto(i, o);
       }

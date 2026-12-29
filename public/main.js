@@ -96,7 +96,7 @@ function sit(s) {
   G = { mode, reg: regra(s.reg), espia: !!s.espia, est: s.est || s.ids.map(() => ({ g: 0, t: 0, c: 0, z: 0, x: 0 })), cen: onde, d0, gid: s.gid, extra: s.extra || [], turn: tempo(mode, s.turn), role: s.role || 'solo', who: s.who || [], nm: s.nm || null, rot: s.rot || 0, ids: s.ids, t, hand: s.hand || 0, mut: s.mut, m: s.m || s.ids.map(() => 1), notes: s.notes || {}, in: t.p.map(p => TR(mode) || p.stack > 0), open: {}, used: {}, live: false, pot: 0, n: 0, pos: 0 };
   if (dlg.open) dlg.close();
   document.body.dataset.modo = mode === 'poker' ? 'poker' : 'vaza'; $('tento').hidden = mode === 'poker'; sc.S.K = 2; $('cartas').dataset.n = 2; $('bReage').hidden = $('lado').hidden = G.espia; $('reacoes').hidden = true;
-  sc.cenario(onde); sc.clear(); sc.doses(null); sc.S.pinga = mode === 'capote'; sc.seat(s.ids.slice(1).map(id => BY[id])); G.in.forEach((x, i) => { if (i && !x) (mode === 'capote' ? sc.capota : sc.gone)(i - 1, true); }); if (VZ()) V.pinga();
+  sc.cenario(onde); sc.clear(); sc.doses(null); sc.S.pinga = mode === 'capote'; sc.S.pele = BY[s.ids[0]]?.skin; sc.seat(s.ids.slice(1).map(id => BY[id])); G.in.forEach((x, i) => { if (i && !x) (mode === 'capote' ? sc.capota : sc.gone)(i - 1, true); }); if (VZ()) V.pinga();
   $('menu').hidden = true; $('topo').hidden = $('mesa').hidden = false; $('euImg').src = img[s.ids[0]]; $('euNome').textContent = nameOf(0); $('acoes').replaceChildren(); buildTags(); ui(); draw();
   ({ solo: loop, host: hostLoop, guest: follow })[G.role]().catch(e => { if (e !== STOP) { console.error(e); say('Deu ruim nesta mão. Abra o menu para sair da mesa.'); } });
 }
