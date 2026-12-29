@@ -1,6 +1,7 @@
 // Truco paulista, truco mineiro e capote (jogo de vazas com palpite): regras puras, sem tela.
 // Carta = valor*4 + naipe, igual ao poker; o baralho não tem 8, 9 nem 10.
 const ORD = [2, 3, 4, 5, 10, 9, 11, 12, 0, 1]; // 4 5 6 7 Q J K A 2 3, da mais fraca para a mais forte
+export const FORCA = ORD;
 export const DECK = Array.from({ length: 52 }, (_, i) => i).filter(c => ORD.includes(c >> 2));
 const NAIPE = [3, 0, 2, 1]; // paus, ouros, copas, espadas: força do naipe na manilha
 const FIXAS = [5 * 4 + 1, 12 * 4 + 3, 5 * 4 + 2, 2 * 4]; // mineiro: 7 de ouros, ás de espadas, 7 de copas, 4 de paus
@@ -38,7 +39,7 @@ class Base {
   pw(c) { return power(c, this.vira); }
   // given = { vira } quando as cartas vêm de outra aba
   give(k, vira, given) { const d = shuffle(DECK, this.R); this.k = k; for (const p of this.p) p.cards = p.fold || given ? [] : d.splice(0, k); this.vira = given ? given.vira : vira ? d.pop() : null; this.tb = []; this.tricks = []; this.gone = []; }
-  put(i, c, h) { const p = this.p[i]; p.cards = p.cards.filter(x => x !== c); this.tb.push({ i, c, h: !!h }); if (!h) this.gone.push(c); }
+  put(i, c, h) { const p = this.p[i]; p.cards = this.testa ? [] : p.cards.filter(x => x !== c); this.tb.push({ i, c, h: !!h }); if (!h) this.gone.push(c); }
 }
 
 export class Truco extends Base {
@@ -79,10 +80,11 @@ export class Truco extends Base {
 }
 
 export const DOSES = 4; // stack no capote = copinhos cheios que ainda faltam beber
-// 1, 2, 3, 4, 5, 4, 3, 2 cartas e volta
-export const cartasNaMao = h => { const m = (h - 1) % 8; return m < 5 ? m + 1 : 9 - m; };
+// começa com 3 cartas, desce até a da testa (1), sobe até 5 e volta
+export const cartasNaMao = h => [3, 2, 1, 2, 3, 4, 5, 4][(h - 1) % 8];
 export class Capote extends Base {
   constructor(ids, R = Math.random, reg) { super(ids, regra(reg).v || DOSES, R); this.max = this.p[0].stack; this.esp = regra(reg).e; }
+  get testa() { return this.k === 1; } // rodada de uma carta: cada um vê a dos outros, nunca a própria
   force(c) { return power(c, this.vira); }
   pw(c) { return this.inv ? 23 - this.force(c) : this.force(c); } // mundo ao contrário: a fraca vira forte
   start(d0, given, k = 1) {
@@ -124,9 +126,9 @@ export class Capote extends Base {
 const low = (a, pw) => a.reduce((x, y) => pw(y) < pw(x) ? y : x), high = (a, pw) => a.reduce((x, y) => pw(y) > pw(x) ? y : x);
 // distribui o que ninguém viu e joga a mão até o fim; devolve a mesa simulada
 function sim(T, i, first, R) {
-  const own = T.p[i].cards, used = new Set([...own, ...T.gone, ...(T.vira == null ? [] : [T.vira])]), d = shuffle(DECK.filter(c => !used.has(c)), R), pw = c => S.pw(c);
+  if (T.testa) first = null; const own = T.testa ? [] : T.p[i].cards, vejo = T.testa ? T.p.flatMap((p, j) => j === i ? [] : p.cards) : own, used = new Set([...vejo, ...T.gone, ...(T.vira == null ? [] : [T.vira])]), d = shuffle(DECK.filter(c => !used.has(c)), R), pw = c => S.pw(c);
   const S = Object.create(Object.getPrototypeOf(T)); Object.assign(S, T, { tb: T.tb.slice(), tricks: T.tricks.slice(), gone: [] });
-  const on = new Set(T.tb.map(x => x.i)), rest = T.k - T.tricks.length; S.p = T.p.map((p, j) => ({ ...p, cards: j === i ? own.slice() : p.fold ? [] : d.splice(0, rest - (on.has(j) ? 1 : 0)) }));
+  const on = new Set(T.tb.map(x => x.i)), rest = T.k - T.tricks.length; S.p = T.p.map((p, j) => ({ ...p, cards: T.testa ? (j !== i ? p.cards.slice() : on.has(j) ? [] : d.splice(0, 1)) : j === i ? own.slice() : p.fold ? [] : d.splice(0, rest - (on.has(j) ? 1 : 0)) }));
   if (S.phase === 'ask') { S.phase = 'play'; S.turn = T.back; S.ask = null; } else if (S.phase === 'onze') { S.phase = 'play'; S.turn = S.lead; }
   if (S.phase === 'bid') { S.phase = 'play'; S.turn = S.lead; }
   for (let g = 0; g < 80 && S.phase !== 'end'; g++) {
@@ -148,6 +150,7 @@ export function pensa(T, i, s, { R = Math.random, heat = 0, n = 50 } = {}) {
   const h = T.p[i].cards, pw = c => T.pw(c), bias = c => -pw(c) * .0015; // no aperto, guarda a carta boa
   if (T instanceof Capote) {
     if (T.phase === 'bid') { let m = 0; for (let k = 0; k < n * 2; k++) m += sim(T, i, null, R).p[i].made; m = m / n / 2 + (s.bravo - .5) * .3; return { type: 'bid', c: T.bids().reduce((a, b) => Math.abs(b - m) < Math.abs(a - m) ? b : a) }; }
+    if (T.testa) return { type: 'play', c: h[0] };
     return { type: 'play', c: rank(h, c => { let e = 0; for (let k = 0; k < n; k++) { const p = sim(T, i, c, R).p[i]; e -= Math.abs(p.bid - p.made); } return e / n; })[0][1] };
   }
   const l = T.legal(i);

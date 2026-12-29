@@ -15,7 +15,10 @@ mao(['a', 'a'], 0); mao(['a', 'b', 'b'], 1); mao(['x', 'b'], 1); mao(['a', 'x'],
 { const t = new Truco(['a', 'b'], 'mineiro'); t.p[0].stack = 10; t.start(1); assert.equal(t.phase, 'onze'); t.act('no'); assert.deepEqual(t.finish(), { win: 1, pts: 2 }); }
 // capote: o último não fecha a conta; erro custa vida; ninguém some todo mundo junto
 { const t = new Capote(['a', 'b', 'c']); t.start(2, null, 2); t.act('bid', 1); t.act('bid', 0); assert.deepEqual(t.bids(), [0, 2]); t.act('bid', 1); assert.notEqual(t.sum, 2); assert.equal(t.phase, 'play'); for (const p of t.p) { p.stack = 1; p.bid = 2; p.made = 0; } t.p[1].bid = 1; t.finish(); assert.deepEqual(t.p.map(p => p.stack), [0, 1, 0]); }
-assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(cartasNaMao), [1, 2, 3, 4, 5, 4, 3, 2, 1]);
+assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(cartasNaMao), [3, 2, 1, 2, 3, 4, 5, 4, 3]);
+// carta na testa: o computador decide pelo que vê nos outros, nunca pela própria carta
+{ const faz = (minha, dele) => { let s = 0; for (let k = 0; k < 40; k++) { const t = new Capote(['a', 'b']); t.start(1, null, 1); t.vira = C('4c'); t.p[0].cards = [C(minha)]; t.p[1].cards = [C(dele)]; assert(t.testa && t.turn === 0); s += pensa(t, 0, { firme: .5, bravo: .5, blefe: 0 }, { n: 30 }).c; } return s; };
+  assert(faz('6d', '6h') > 34); assert(faz('5c', '5h') < 6); assert(faz('6s', '3h') < 14 && faz('5c', '3h') < 14); }
 // partidas inteiras do computador
 const st = {}; const T0 = Date.now(); let pior = 0;
 for (const [m, n, g] of [['mineiro', 2, 25], ['mineiro', 4, 12], ['paulista', 2, 25], ['paulista', 4, 12]]) { let hands = 0, raises = 0, run = 0; for (let k = 0; k < g; k++) { const t = new Truco(Array(n).fill('x'), m); let h = 0; while (Math.max(...t.p.map(p => p.stack)) < FIM) { assert(h++ < 200); t.start(); let q = 0; while (t.phase !== 'end') { assert(q++ < 60); if (t.phase === 'trick') t.close(); else { const a = performance.now(), d = pensa(t, t.turn, P, { n: 14 }); pior = Math.max(pior, performance.now() - a); if (d.type === 'raise') raises++; if (d.type === 'no') run++; if (d.type === 'play') assert(t.p[t.turn].cards.includes(d.c)); t.act(d.type, d.c, d.h); } } t.finish(); hands++; assert(t.p.every((p, i) => p.stack === t.p[i % 2].stack)); } } st[m + n] = { maos: hands / g | 0, trucos: (raises / hands).toFixed(2), corridas: (run / hands).toFixed(2) }; }

@@ -227,7 +227,8 @@ export function person(p) {
 function pose(g, dt) {
   const u = g.userData, { head, arms, brows, mouth, eyes } = u; u.t += dt;
   const t = calm ? 0 : u.t; let hx = Math.sin(t * 1.1) * .025, hy = u.look + Math.sin(t * .47) * .1, hz = Math.sin(t * .8) * .03;
-  let R = [-1.22, 0, -.32], L = [-1.22, 0, .32], mw = 1, mh = 1;
+  const s0 = u.seg = (u.seg || 0) + ((u.leque ? 1 : 0) - (u.seg || 0)) * Math.min(1, dt * 7), v0 = Math.sin(t * 1.3) * .02; // segurando as cartas em leque com a mão esquerda
+  let R = [-1.22, 0, -.32], L = [-1.22 - (.3 + v0) * s0, 0, .32 + .2 * s0], mw = 1, mh = 1;
   if (u.act) {
     const a = u.act; a.k += dt / a.d; const k = Math.min(1, a.k), w = Math.min(1, Math.sin(Math.PI * k) * 2.2), s = Math.sin(u.t * 22);
     const to = (x, y, z) => { R = [-1.22 + (x + 1.22) * w, y * w, -.32 + (z + .32) * w]; };
@@ -353,7 +354,7 @@ export function createScene(canvas, cen) {
   const FERRO = mat('#a9b0b5', { metalness: .85, roughness: .32 }); cyl(G, .16, .16, 2.1, FERRO, 0, -1.2, 0, 32); cyl(G, .9, 1, .1, FERRO, 0, -2.24, 0, 48);
   const CHOPP = phys('#f5ad1c', { transparent: true, opacity: .9, roughness: .06, clearcoat: 1, clearcoatRoughness: .03, emissive: '#7a3c00', emissiveIntensity: .35, envMapIntensity: 1.6 });
   const props = new T.Group(), play = new T.Group(), copos = new T.Group(); G.add(props, play, copos);
-  const VIDRO = phys('#dfeee9', { transparent: true, opacity: .13, roughness: .1, envMapIntensity: .3, depthWrite: false }), VAZIO = phys('#e6f3ee', { transparent: true, opacity: .5, roughness: .15, envMapIntensity: .5, depthWrite: false }), PINGA = phys('#a83c04', { roughness: .35, envMapIntensity: .3, emissive: '#7a2600', emissiveIntensity: .3 }), ARO = phys('#f4fbf8', { roughness: .2 }), aroG = new T.TorusGeometry(.112, .011, 8, 24);
+  const VIDRO = phys('#e4f2ee', { transparent: true, opacity: .34, roughness: .08, envMapIntensity: .7, depthWrite: false }), copoG = new T.LatheGeometry([[0, 0], [.078, 0], [.088, .012], [.116, .268], [.114, .28], [.107, .28], [.104, .268], [.08, .05], [0, .045]].map(p => new T.Vector2(...p)), 28), PINGA = phys('#a83c04', { roughness: .35, envMapIntensity: .3, emissive: '#7a2600', emissiveIntensity: .3 });
   const S = { seats: [], rx: 2.9, rz: 2.2, board: [], hole: {}, bets: {}, pot: null, K: 2, tb: [], doses: {}, tonto: 0, cai: 0, pinga: false, ui: 200, portrait: false, pad: 0, lado: 0, perto: false, onframe: null };
   const v = new T.Vector3();
   cenario(cen);
@@ -394,7 +395,16 @@ export function createScene(canvas, cen) {
   const CB = .74, cm = () => S.portrait ? .82 : .6, bpos = i => new T.Vector3((i - 2) * .69 * CB, .012, bz());
   const hpos = (i, k, open) => { const a = angle(i), p = at(a, open ? .66 : .7, .015 + k * .012); const s = open ? .3 : S.K > 2 ? .09 : .16; p.x += (2 * k - S.K + 1) * s; return p; };
   // carta jogada para entre o centro e quem jogou; i = null é a vira. x.j = o desvio de cada arremesso
-  const tpos = (i, j) => { const p = i == null ? new T.Vector3(0, 0, -.08) : i < 0 ? new T.Vector3(0, 0, S.rz * .56) : at(angle(i), .36 + .16 * Math.min(1, Math.abs(angle(i)))); p.y = .012; if (j) { p.x += j.x; p.z += j.z; p.y += j.n * .01; } return p; };
+  // leque na mão de quem joga: as costas das cartas viradas para a mesa
+  const q1s = new T.Quaternion(), q2s = new T.Quaternion(), EX = new T.Vector3(1, 0, 0), EY = new T.Vector3(0, 1, 0), LEQ = .62;
+  const leque = (i, k, n) => {
+    if (S.hole[i]?.[k]?.userData.testa) { const g = S.seats[i].g, h = g.userData.head, p = new T.Vector3(0, 1.04, .74), q = new T.Quaternion(); g.updateMatrixWorld(true); h.localToWorld(p); h.getWorldQuaternion(q); return { p, q: q.multiply(q1s.setFromAxisAngle(EX, 1.45)), z: g.scale.x * (S.portrait ? 1.05 : .72) }; }
+    const g = S.seats[i].g, z = g.scale.x, p = new T.Vector3(0, -.86, 0); g.updateMatrixWorld(true); g.userData.arms[0].localToWorld(p);
+    const q = g.quaternion.clone().multiply(q1s.setFromAxisAngle(EX, 1.2)).multiply(q2s.setFromAxisAngle(EY, -(k - (n - 1) / 2) * (n > 3 ? .24 : .3)));
+    return { q, p: p.add(new T.Vector3(.04, .02 + k * .012, -.36 * LEQ * 1.05).applyQuaternion(q).multiplyScalar(z)), z: z * LEQ };
+  };
+  const segura = () => S.seats.forEach((s, i) => { const l = S.hole[i] || []; s.g.userData.leque = l.some(c => !c.userData.open && !c.userData.testa); l.forEach((c, k) => { if (!c.userData.mao) return; const f = leque(i, k, l.length); c.position.copy(f.p); c.quaternion.copy(f.q); c.scale.setScalar(f.z); }); });
+  const tpos = (i, j) => { const p = i == null ? new T.Vector3(0, 0, -.08) : i < 0 ? new T.Vector3(0, 0, S.rz * .45) : at(angle(i), .36 + .16 * Math.min(1, Math.abs(angle(i)))); p.y = .012; if (j) { p.x += j.x; p.z += j.z; p.y += j.n * .01; } return p; };
   const jeito = () => ({ x: (Math.random() - .5) * .1, z: (Math.random() - .5) * .08, r: (Math.random() - .5) * .5, n: S.tb.length });
   // arremesso: sobe em arco girando, bate na mesa antes do ponto final, quica baixinho e escorrega até o atrito parar
   function lanca(c, to, ry, ms, alto = .75) {
@@ -411,19 +421,19 @@ export function createScene(canvas, cen) {
   const boca = i => { if (i < 0) return new T.Vector3(.1, 1.1, S.rz + 2.3); const g = S.seats[i].g, z = g.scale.x; return new T.Vector3(g.position.x + Math.sin(g.rotation.y) * .72 * z, .92 * z, g.position.z + Math.cos(g.rotation.y) * .72 * z); };
   // copo na mão de quem bebe; e = quanto já virou
   const naMao = (g, e, c, w = 1) => { g.updateMatrixWorld(true); const p = g.userData.arms[1].localToWorld(new T.Vector3(0, -.9, .05)); const z = g.scale.x, y = g.rotation.y; p.y += (-.1 + .27 * e) * z; p.x += Math.sin(y) * .24 * e * z; p.z += Math.cos(y) * .24 * e * z; c.position.lerp(p, w); c.rotation.set(-1.95 * e * w, g.rotation.y, 0, 'YXZ'); };
-  const nivel = (c, f) => { const l = c.children[1]; l.visible = f > .02; l.scale.y = Math.max(.02, f); l.position.y = .22 - .1 * f; if (f < 1) c.children[0].material = VAZIO; };
+  const nivel = (c, f) => { const l = c.children[1]; l.visible = f > .02; l.scale.y = Math.max(.02, f); l.position.y = .235 - .09 * f; };
   // quem joga bebe na frente da câmera: a própria mão segura o copo
   let meu = null; const frente = (c, x, y, z, r) => {
     if (!meu) { meu = new T.Group(); meu.userData.k = S.pele; const k = SKIN(S.pele || '#d9a074'); ball(meu, .1, k, .04, .1, .07); box(meu, .15, 1.5, .15, k, .29, -.62, .13, .07).rotation.z = .32; copos.add(meu); }
     cam.updateMatrixWorld(); c.position.copy(cam.localToWorld(new T.Vector3(x, y, z))); c.quaternion.copy(cam.quaternion).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), r));
     meu.visible = true; meu.position.copy(cam.localToWorld(new T.Vector3(x, y, z))); meu.quaternion.copy(cam.quaternion);
   };
-  const vazio = c => { c.children[0].material = VAZIO; c.children[1].visible = false; c.rotation.set(Math.PI, 0, 0, 'XYZ'); c.position.y = .28; };
+  const vazio = c => { c.children[1].visible = false; c.rotation.set(0, 0, 0, 'XYZ'); c.position.y = 0; };
   const alto = (i, o) => { const k = 1 - o.n / o.l.length; if (i < 0) S.tonto = k; else if (S.seats[i]) S.seats[i].g.userData.tonto = k; };
   function place() { // reposiciona tudo ao mudar a tela
-    for (const i in S.doses) S.doses[i].l.forEach((c, k) => { const p = dpos(+i, k); c.position.set(p.x, c.children[1].visible ? 0 : .28, p.z); }); for (const i in S.pal) if (S.pal[i]) S.pal[i].position.copy(ppos(+i));
+    for (const i in S.doses) S.doses[i].l.forEach((c, k) => { const p = dpos(+i, k); c.position.set(p.x, 0, p.z); }); for (const i in S.pal) if (S.pal[i]) S.pal[i].position.copy(ppos(+i));
     S.board.forEach((c, i) => c.position.copy(bpos(i))); S.tb.forEach(x => x.c.position.copy(tpos(x.i, x.j)));
-    for (const i in S.hole) S.hole[i].forEach((c, k) => c.position.copy(hpos(+i, k, c.userData.open)));
+    for (const i in S.hole) S.hole[i].forEach((c, k) => c.userData.open && c.position.copy(hpos(+i, k, true)));
     for (const i in S.bets) S.bets[i].position.copy(betp(+i)); if (S.pot) S.pot.position.copy(potp()); if (S.dealer != null) lemon.position.copy(lem(S.dealer));
   }
   const potp = () => new T.Vector3(0, 0, S.portrait ? -.35 : -.25);
@@ -437,9 +447,11 @@ export function createScene(canvas, cen) {
     seat(list) { S.seats.forEach(s => G.remove(s.g)); S.seats = list.map(p => { const g = person(p); G.add(g); return { g, a: 0 }; }); layout(); },
     clear() { play.clear(); S.board = []; S.tb = []; S.hole = {}; S.bets = {}; S.pot = null; S.pal = {}; },
     dealer(i) { S.dealer = i; lemon.visible = true; return move(lemon, lem(i), 350, .4); },
-    dealTo(i, k, ms) { const c = card(); c.rotation.set(0, 0, 0); c.position.copy(S.dealer != null ? lem(S.dealer) : new T.Vector3()); c.position.y = .2; if (i < 0) { play.add(c); return move(c, new T.Vector3(k * .3 - .15, .4, S.rz + 1.6), ms, .5).then(() => play.remove(c)); } c.scale.setScalar(.72); play.add(c); (S.hole[i] ??= []).push(c); return move(c, hpos(i, k), ms, .5, [0, -angle(i) * .6 + (k ? -.12 : .12), 0]); },
+    // testa = a carta vai para a testa, virada para os outros; x = que carta é
+    dealTo(i, k, ms, testa, x) { const c = card(x); c.userData.testa = !!testa; c.rotation.set(0, 0, 0); c.position.copy(S.dealer != null ? lem(S.dealer) : new T.Vector3()); c.position.y = .2; if (i < 0) { play.add(c); return move(c, new T.Vector3(k * .3 - .15, .4, S.rz + 1.6), ms, .5).then(() => play.remove(c)); } c.scale.setScalar(.5); play.add(c); const l = S.hole[i] ??= []; l.push(c); const o = c.position.clone(), q0 = c.quaternion.clone();
+      return tween(ms, e => { if (!S.seats[i] || c.userData.mao || !l.includes(c)) return; const f = leque(i, l.indexOf(c), l.length); c.position.lerpVectors(o, f.p, e); c.position.y += Math.sin(e * Math.PI) * .4; c.quaternion.copy(q0).slerp(f.q, e); c.scale.setScalar(.5 + (f.z - .5) * e); if (e >= 1) c.userData.mao = true; }); },
     vira(x, ms) { S.tb = S.tb.filter(o => { if (o.i === null) play.remove(o.c); return o.i !== null; }); const c = card(x); c.position.copy(S.dealer != null ? lem(S.dealer) : new T.Vector3()); c.position.y = .2; c.rotation.z = Math.PI; c.scale.setScalar(cm()); play.add(c); const j = { x: 0, z: 0, r: .12, n: 0 }; S.tb.push({ i: null, c, j }); return lanca(c, tpos(null, j), j.r, ms, .5); },
-    joga(i, x, h, ms) { const o = (S.hole[i] || []).pop(), c = card(h ? null : x); c.scale.setScalar(cm()); if (o) { c.position.copy(o.position); play.remove(o); } else c.position.set(0, .5, S.rz + 1.3); if (i >= 0 && !h) c.rotation.z = Math.PI; play.add(c); const j = jeito(); S.tb.push({ i, c, j }); return lanca(c, tpos(i, j), j.r + (i < 0 ? 0 : -angle(i) * .22), ms); },
+    joga(i, x, h, ms) { const o = (S.hole[i] || []).pop(), c = card(h ? null : x); c.scale.setScalar(cm()); if (o) { c.position.copy(o.position); play.remove(o); } else c.position.set(0, .5, S.rz + 1.3); if (i >= 0) c.rotation.x = .9; if (i >= 0 && !h && !o?.userData.testa) c.rotation.z = Math.PI; play.add(c); const j = jeito(); S.tb.push({ i, c, j }); return lanca(c, tpos(i, j), j.r + (i < 0 ? 0 : -angle(i) * .22), ms); },
     // destaca a carta que levou (w = lugar; null = empate) e depois recolhe
     leva(w) { for (const x of S.tb) if (x.i != null && x.i !== w) x.c.material = x.c.material.map((m, k) => k === 2 ? (m.userData.dim ??= Object.assign(m.clone(), { color: new T.Color('#9b937e') })) : m); },
     recolhe(w, ms) { const l = S.tb.filter(x => x.i != null); S.tb = S.tb.filter(x => x.i == null); const to = w == null ? new T.Vector3(0, .05, -.2) : w < 0 ? new T.Vector3(0, .2, S.rz + 1.4) : at(angle(w), .95, .1); return Promise.all(l.map(x => move(x.c, to, ms, .12, [0, Math.random() * 1.6 - .8, 0]).then(() => play.remove(x.c)))); },
@@ -454,22 +466,22 @@ export function createScene(canvas, cen) {
     // n copos cheios de um total; i = null tira todos
     doses(i, n, tot) {
       if (i == null) { copos.clear(); meu = null; S.doses = {}; S.tonto = S.cai = 0; return; } const v = S.doses[i]; if (v && v.n === n) return; v?.l.forEach(c => copos.remove(c));
-      const o = S.doses[i] = { n, l: Array.from({ length: tot }, (_, k) => { const c = new T.Group(); cyl(c, .115, .085, .28, VIDRO, 0, .14, 0, 18).castShadow = false; cyl(c, .108, .082, .2, PINGA, 0, .12, 0, 18); const ar = new T.Mesh(aroG, ARO); ar.rotation.x = Math.PI / 2; ar.position.y = .28; c.add(ar); c.position.copy(dpos(i, k)); if (k >= n) vazio(c); copos.add(c); return c; }) }; alto(i, o);
+      const o = S.doses[i] = { n, l: Array.from({ length: tot }, (_, k) => { const c = new T.Group(); c.add(new T.Mesh(copoG, VIDRO)); cyl(c, .1, .08, .18, PINGA, 0, .145, 0, 20); c.position.copy(dpos(i, k)); if (k >= n) vazio(c); copos.add(c); return c; }) }; alto(i, o);
     },
     async bebe(i, q, ms) { // vira q copos, um de cada vez
       const o = S.doses[i], de2 = new T.Vector3(); for (; o && q > 0 && o.n > 0; q--) {
-        const c = o.l[--o.n], k = o.n, s = S.seats[i], p = dpos(i, k); p.y = .28;
+        const c = o.l[--o.n], k = o.n, s = S.seats[i], p = dpos(i, k), solto = new T.Quaternion();
         if (s && !calm) {
           const u = s.g.userData, a = u.act = { n: 'bebe', d: Infinity, k: 0 }, de = c.position.clone();
-          await tween(ms, e => { if (u.act === a) a.k = Math.min(.999, e); if (e < .8) { naMao(s.g, step(.38, .52, e) * (1 - step(.7, .79, e)), c, 1); const g = step(.05, .2, e); if (g < 1) c.position.lerpVectors(de, c.position.clone(), g); nivel(c, 1 - step(.46, .68, e)); de2.copy(c.position); } else { const g = step(.8, 1, e); c.position.lerpVectors(de2, p, g); c.position.y += Math.sin(g * Math.PI) * .15; c.rotation.set(Math.PI * g, 0, 0, 'XYZ'); } });
+          await tween(ms, e => { if (u.act === a) a.k = Math.min(.999, e); if (e < .8) { naMao(s.g, step(.38, .52, e) * (1 - step(.7, .79, e)), c, 1); const g = step(.05, .2, e); if (g < 1) c.position.lerpVectors(de, c.position.clone(), g); nivel(c, 1 - step(.46, .68, e)); de2.copy(c.position); } else { const g = step(.8, 1, e); c.position.lerpVectors(de2, p, g); c.position.y += Math.sin(g * Math.PI) * .15; c.quaternion.slerp(solto, g); } });
           if (u.act === a) { u.act = null; u.aperta = 0; } if (S.doses[i] !== o) return; vazio(c); c.position.copy(p); alto(i, o); continue;
         }
         if (i < 0) {
-          const de = c.position.clone(), q0 = c.quaternion.clone(), q1 = new T.Quaternion(), qf = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI);
+          const de = c.position.clone(), q0 = c.quaternion.clone(), q1 = new T.Quaternion();
           await tween(ms, e => {
             const g = step(0, .26, e), b = step(.34, .5, e), v = step(.8, 1, e); frente(c, .2 - .2 * b, -.3 + .06 * b, -1.7 + .6 * b, 1.95 * b); nivel(c, 1 - step(.46, .7, e));
             if (g < 1) { q1.copy(c.quaternion); c.position.lerpVectors(de, de2.copy(c.position), g); c.quaternion.copy(q0).slerp(q1, g); }
-            if (v > 0) { c.position.lerp(p, v); c.quaternion.slerp(qf, v); }
+            if (v > 0) { c.position.lerp(p, v); c.quaternion.slerp(solto, v); }
             meu.position.copy(c.position); meu.visible = g > .45 && v < .3; if (v > 0) meu.position.addScaledVector(cam.up, -v * 3);
           });
           if (meu) meu.visible = false; if (S.doses[i] !== o) return; c.position.copy(p); vazio(c); alto(i, o); continue;
@@ -509,7 +521,7 @@ export function createScene(canvas, cen) {
   R.setAnimationLoop(now => {
     const real = Math.min(.4, (now - last) / 1000), dt = Math.min(.05, real); last = now;
     for (const w of tweens) { w.t += real * 1000; const k = Math.min(1, w.t / w.ms); w.fn(k); if (k >= 1) { tweens.delete(w); w.r(); } }
-    for (const s of S.seats) { const u = s.g.userData; u.look += ((u.lookTo || 0) - u.look) * Math.min(1, dt * 4); if (s.g.visible) pose(s.g, dt); }
+    for (const s of S.seats) { const u = s.g.userData; u.look += ((u.lookTo || 0) - u.look) * Math.min(1, dt * 4); if (s.g.visible) pose(s.g, dt); } segura();
     env.tick(now);
     fk += ((foc && now < foc.t ? 1 : 0) - fk) * Math.min(1, dt * 7);
     if (S.cam) { cur.copy(S.cam); lk.copy(S.look); if (foc && fk > .002) { cur.lerp(foc.c || foc.p, fk * (foc.c ? 1 : .36)); lk.lerp(foc.p, fk * (foc.c ? 1 : .8)); } if (!calm) { cur.x += mx * .7; cur.y -= my * .35; } if (cam.position.lengthSq() < .01) cam.position.copy(cur); cam.position.lerp(cur, Math.min(1, dt * (5 + fk * 6))); cam.lookAt(lk); }

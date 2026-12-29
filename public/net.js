@@ -22,4 +22,5 @@ export async function open(p, s) {
   try { const u = un(s); return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, await key(p), u.slice(12)))); } catch { return null; }
 }
 // Identidade desta aba: sobrevive a recarregar a página, para retomar o lugar
+await self.PAPO?.pronto; // a aba pode ter retomado a identidade de outra que fechou
 export const cid = (() => { try { return sessionStorage.papo ??= Math.random().toString(36).slice(2, 12); } catch { return Math.random().toString(36).slice(2, 12); } })();

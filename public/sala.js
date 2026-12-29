@@ -1,7 +1,15 @@
 // Faz o papel da sala do Claude usando o servidor deste site. Se a conexão cai, volta sozinha com a mesma identidade.
 (() => {
   const rnd = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-  let s; try { s = sessionStorage.papoSegredo ??= rnd(); } catch { s = rnd(); }
+  // Fechou a aba (ou o celular derrubou o navegador) no meio da partida? A aba nova assume a mesma identidade e volta ao lugar.
+  // A trava garante que duas abas abertas ao mesmo tempo nunca sejam a mesma pessoa.
+  let s; const trava = (n, o) => new Promise(ok => { try { navigator.locks.request('papo-' + n, o, l => { ok(!!l); return l ? new Promise(() => {}) : undefined; }).catch(() => ok(false)); } catch { ok(false); } });
+  const pronto = (async () => {
+    try {
+      if (!sessionStorage.papoSegredo) { const v = JSON.parse(localStorage.getItem('papo.volta')); if (v?.s && Date.now() - v.t < 6 * 36e5 && await trava(v.s, { ifAvailable: true })) { sessionStorage.papoSegredo = v.s; sessionStorage.papo = v.c; sessionStorage.papoMesa = v.m; } }
+      s = sessionStorage.papoSegredo ??= rnd(); trava(s, {});
+    } catch { s ??= rnd(); }
+  })();
   const aba = rnd(), rooms = new Map(); let ws, me = '', up = false, tries = 0; const conn = new Set();
   const send = m => { if (ws?.readyState === 1 && me) ws.send(JSON.stringify(m)); };
   const flag = v => { if (v !== up) { up = v; conn.forEach(f => f(v)); } };
@@ -47,8 +55,8 @@
       async leave() { send({ t: 'sai', r: name }); hs.clear(); rooms.delete(name); },
     } };
   }
-  const lobby = room('salao').api; link();
+  const lobby = room('salao').api; pronto.then(link);
   const lim = (p, ms) => Promise.race([p, new Promise((_, n) => setTimeout(() => n({ code: 'upstream_error' }), ms))]);
-  window.PAPO = { rank: { lista: () => [...rk.values()], poe: m => { rkPoe([m]); rkManda([m]); }, on: f => rkF.add(f) }, link: location.origin + location.pathname, fora: 'Não deu para conectar ao boteco. Confira a internet: o jogo continua tentando sozinho. Enquanto isso, dá para jogar contra o computador.' };
+  window.PAPO = { pronto, rank: { lista: () => [...rk.values()], poe: m => { rkPoe([m]); rkManda([m]); }, on: f => rkF.add(f) }, link: location.origin + location.pathname, fora: 'Não deu para conectar ao boteco. Confira a internet: o jogo continua tentando sozinho. Enquanto isso, dá para jogar contra o computador.' };
   window.claude = { use: async n => n === 'room' ? { ...lobby, join: async name => { const x = room(name); try { await lim(x.ready, 10000); } catch (e) { x.api.leave(); throw e; } return x.api; } } : null };
 })();
