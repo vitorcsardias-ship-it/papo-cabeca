@@ -28,7 +28,7 @@ export function rodadas(x) {
     if (tr()) $('euFichas').textContent = pl(me.stack, 'ponto'); else { $('euFichas').innerHTML = copos(me, t); $('euFichas').setAttribute('aria-label', doses(me.stack)); }
     const c = $('cartas'); c.dataset.n = me.cards.length > 2 ? me.cards.length : me.cards.length === 1 ? 1 : 2; c.classList.toggle('fold', !tr() && me.fold); c.classList.toggle('joga', mine && t.phase === 'play');
     c.innerHTML = me.cards.map(k => x.cardEl(cego ? null : k, 'button')).join(''); [...c.children].forEach((b, k) => { b.disabled = !(mine && t.phase === 'play'); b.style.opacity = 1; if (cego) b.setAttribute('aria-label', `Carta ${k + 1}, fechada`); else if ((tr() ? t.pw(me.cards[k]) : t.force(me.cards[k])) >= 20) { b.classList.add('manilha'); b.setAttribute('aria-label', b.getAttribute('aria-label') + ', manilha'); } });
-    $('mao').textContent = G.espia ? 'Você está assistindo. Entra na próxima partida, ou antes se abrir lugar.' : !G.in[0] ? 'Você capotou e está assistindo. Vamos ver quem fica de pé!' : !G.live ? $('mao').textContent : t.ferro ? 'Mão de ferro: ninguém vê as próprias cartas.' : t.phase === 'onze' ? '' : tr() ? '' : me.bid == null ? (t.testa ? 'Carta na testa: você vê a dos outros, mas não a sua.' : mine && t.phase === 'bid' ? 'Quantas vazas você leva? Toque nas tampinhas.' : '') : `Seu palpite: ${me.bid}. Você já fez ${me.made}.`;
+    $('mao').textContent = G.espia ? 'Você está assistindo. Entra na próxima partida, ou antes se abrir lugar.' : !G.in[0] ? 'Você capotou e está assistindo. Vamos ver quem fica de pé!' : !G.live ? $('mao').textContent : t.ferro ? 'Mão de ferro: ninguém vê as próprias cartas.' : t.phase === 'onze' ? '' : tr() ? '' : me.bid == null ? (mine && t.phase === 'bid' ? '' : t.testa ? 'Carta na testa: você vê a dos outros, mas não a sua.' : '') : `Seu palpite: ${me.bid}. Você já fez ${me.made}.`;
     if (!tr() && G.live && me.sp && !G.espia) { const e = line('esp', '★ ' + ESP[me.sp].n); e.title = ESP[me.sp].d; $('mao').append(' ', e); }
     const o = $('tento'); if (tr()) {
       o.innerHTML = '<span>Nós</span><b></b><div class="rod"></div><span>Eles</span><b></b>'; const [a, b] = o.querySelectorAll('b'); a.textContent = me.stack; b.textContent = t.p[1].stack; if (G.espia) { const l = o.querySelectorAll('span'); l[0].textContent = nameOf(0); l[1].textContent = nameOf(1); }
@@ -42,10 +42,28 @@ export function rodadas(x) {
   const NP = ['♣', '♦', '♥', '♠'];
   // cantinho da tela: das comuns mais fracas às manilhas desta rodada
   function ordem(G, t) {
-    const e = $('ordem'), mv = t.vira == null ? null : manilha(t.vira), k = [G.live, G.mode, t.vira, t.inv, t.bat, tr() && t.val, tr() && t.ask].join(); if (e.dataset.k === k) return; e.dataset.k = k; e.hidden = !G.live || (!tr() && t.vira == null) || (t.vira == null && G.mode !== 'mineiro'); if (e.hidden) return;
+    const e = $('ordem'), mv = t.vira == null ? null : manilha(t.vira), k = [G.live, G.sorte, G.mode, t.vira, t.inv, t.bat, tr() && t.val, tr() && t.ask].join(); if (e.dataset.k === k) return; e.dataset.k = k; e.hidden = !G.live || !!G.sorte || (!tr() && t.vira == null) || (t.vira == null && G.mode !== 'mineiro'); if (e.hidden) return;
     const nv = FORCA.filter(i => i !== mv), m = mv == null ? [[5, 1], [12, 3], [5, 2], [2, 0]] : [1, 3, 2, 0].map(s => [mv, s]);
     const nota = tr() ? (t.ask ? `Vale ${t.val}, pediram ${t.esc[t.ask]}` : `A mão vale ${t.val}`) : t.inv ? 'Nesta vaza, a mais fraca ganha!' : t.bat ? 'Vaza batizada!' : '';
-    e.innerHTML = (nota ? `<strong>${nota}</strong>` : '') + `<small>Da mais fraca para a mais forte</small><div class="seq">${nv.map(i => `<b>${VAL[i]}</b>`).join('')}</div><small>${mv == null ? 'Manilhas, sempre estas' : `Virou ${VAL[t.vira >> 2]}, a manilha é ${VAL[mv]}`}</small><div class="seq man">${m.map(([v, s]) => `<b class="${s % 3 ? 'v' : ''}">${VAL[v]}<i>${NP[s]}</i></b>`).join('')}</div>`;
+    e.innerHTML = (nota ? `<strong>${nota}</strong>` : '') + `<small>Da mais fraca para a mais forte</small><div class="seq">${nv.map(i => `<b>${VAL[i]}</b>`).join('')}</div><small>${mv == null ? 'Manilhas, sempre estas' : `Manilha da ${tr() ? 'mão' : 'rodada'}: ${VAL[mv]}`}</small><div class="seq man">${m.map(([v, s]) => `<b class="${s % 3 ? 'v' : ''}">${VAL[v]}<i>${NP[s]}</i></b>`).join('')}</div>`;
+  }
+
+  // ---------- o que aparece grande no meio da tela ----------
+  const palco = (cls, html) => { const e = $('palco'); e.getAnimations().forEach(a => a.cancel()); e.className = cls; e.innerHTML = html; e.hidden = e.inert = false; e.dataset.n = +(e.dataset.n || 0) + 1; return e; };
+  // encolhe e voa até um ponto da tela, onde fica a versão pequena
+  async function guarda(e, [px, py]) {
+    if (e.hidden) return; const r = e.getBoundingClientRect(), n = e.dataset.n;
+    if (!calmo()) await Promise.race([e.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${px - r.left - r.width / 2}px,${py - r.top - r.height / 2}px) scale(.12)`, opacity: .2 }], { duration: D(340), easing: 'cubic-bezier(.5,0,.8,.4)' }).finished.catch(() => {}), new Promise(f => setTimeout(f, 700))]); if (e.dataset.n === n) e.hidden = true; // se outra coisa já entrou no palco, não esconde
+  }
+  const calmo = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // a carta roda, freia e para na manilha; depois abre as quatro
+  async function sorteio(vira, curto) {
+    const m = manilha(vira), e = palco('sorte', '<p>Sorteando a manilha</p><div class="roda"><b></b></div>'), b = e.querySelector('.roda b'), n = curto ? 8 : 12, i0 = FORCA.indexOf(m), meuP = e.firstChild;
+    try {
+      if (!calmo()) for (let k = n; k > 0; k--) { b.textContent = VAL[FORCA[(i0 + k * 3) % 10]]; b.className = k % 2 ? 'v' : ''; snd.fx('caps'); await wait((curto ? 35 : 45) + 130 * ((n - k) / n) ** 2); }
+      if (e.firstChild !== meuP) return; snd.fx('special'); meuP.innerHTML = `A manilha é <strong>${VAL[m]}</strong>`; e.classList.add('fim'); e.querySelector('.roda').innerHTML = [1, 3, 2, 0].map(s => `<b class="${s % 3 ? 'v' : ''}">${VAL[m]}<i>${NP[s]}</i></b>`).join('');
+      await wait(curto ? 1000 : 1700);
+    } finally { if (e.firstChild === meuP) { const w = innerWidth, baixo = w >= 621 && innerHeight >= 561; await guarda(e, baixo ? [w >= 1000 ? 120 : w / 2, innerHeight - 50] : [110, 130]); } }
   }
 
   // ---------- a mão ----------
@@ -68,7 +86,7 @@ export function rodadas(x) {
   async function begin(cards) {
     const G = x.G(), t = G.t, n = t.p.length; G.live = true; sc().S.K = t.k; G.ids.forEach((_, i) => i && sc().set(i - 1, { fold: 0, mood: 0 })); t.p[0].cards = []; pinga(); draw();
     if (tr() && t.quente) say(t.ferro ? 'Mão de ferro! Todo mundo joga no escuro.' : G.espia ? `A dupla de ${nameOf(t.turn % 2)} está a uma mão de fechar`.replace('A dupla de ', n === 2 ? '' : 'A dupla de ') : `${meu(t.turn) ? 'Vocês estão' : 'Eles estão'} a uma mão de fechar`.replace('Vocês estão', n === 2 ? 'Você está' : 'Vocês estão').replace('Eles estão', n === 2 ? `${nameOf(1)} está` : 'Eles estão'), 2600);
-    await guard(sc().dealer(t.dealer - 1)); if (t.vira != null) { snd.fx('card'); await guard(sc().vira(t.vira, D(380))); }
+    await guard(sc().dealer(t.dealer - 1)); G.sorte = false; if (t.vira != null && !G.lag && !document.hidden) { G.sorte = true; draw(); try { await sorteio(t.vira, tr()); } finally { G.sorte = false; } draw(); }
     let pronto = false; // animação atrasada não pode mexer na mão depois de distribuída
     for (let k = 0; k < t.k; k++) for (let j = 1; j <= n; j++) { const i = (t.dealer + j) % n; if (t.p[i].fold) continue; snd.fx('card'); const p = sc().dealTo(i - 1, k, D(260), t.testa, G.testa?.[i]); await wait(t.k * n > 12 ? 55 : 95); if (!i) guard(p).then(() => { if (pronto) return; t.p[0].cards = cards.slice(0, k + 1); draw(); }).catch(() => {}); }
     await wait(320); pronto = true; t.p[0].cards = cards.slice(); draw();
@@ -89,12 +107,12 @@ export function rodadas(x) {
   function mostraEsp(r) {
     const G = x.G(), t = G.t, { i, c, a, z } = r, s = i - 1, q = quem(i), al = ESP[c].alvo ? (a || G.espia ? nameOf(a) : 'você') : '', p = t.p[i];
     snd.fx('special'); sc().act(s, 'festa', 1); if (i) sc().foco(s, D(1100)); berra(ESP[c].n + '!', 1); sc().treme(350, .04);
-    if (c === 3) { snd.fx('card'); sc().vira(z, D(420)); } if (c === 5) sc().palpite(s, p.bid, p.made);
+    if (c === 3 && !G.lag) setTimeout(() => { if (x.G() === G) sorteio(z, true).catch(() => {}); }, D(900)); if (c === 5) sc().palpite(s, p.bid, p.made);
     if (c === 2 && soEu(i) && z >= 0) G.open[a] = [z];
-    say(c === 1 ? `Se ${q === 'Você' ? 'você' : q} errar, uma dose vai para ${al}` : c === 2 ? (soEu(i) && z >= 0 ? `${al} tem ${nomeC(z)}` : `${q} espiou uma carta de ${al}`) : c === 3 ? `Vira nova: ${nomeC(z)}. Manilha agora é ${VAL[manilha(z)]}` : c === 4 ? 'Nesta vaza, a carta mais fraca ganha' : c === 5 ? `${q} mudou o palpite para ${p.bid}` : c === 6 ? `Se ${q === 'Você' ? 'você' : q} errar, bebe uma a menos` : 'Quem levar esta vaza bebe uma a mais', 3200);
+    say(c === 1 ? `Se ${q === 'Você' ? 'você' : q} errar, uma dose vai para ${al}` : c === 2 ? (soEu(i) && z >= 0 ? `${al} tem ${nomeC(z)}` : `${q} espiou uma carta de ${al}`) : c === 3 ? `A manilha agora é ${VAL[manilha(z)]}` : c === 4 ? 'Nesta vaza, a carta mais fraca ganha' : c === 5 ? `${q} mudou o palpite para ${p.bid}` : c === 6 ? `Se ${q === 'Você' ? 'você' : q} errar, bebe uma a menos` : 'Quem levar esta vaza bebe uma a mais', 3200);
     if (c === 1 && !a && !G.espia) x.zum([60, 40, 60]);
   }
-  const pausa = r => wait(r.type === 'sp' ? 1900 : r.type === 'play' ? 520 : r.type === 'bid' ? 650 : r.type === 'raise' ? 2100 : 1150);
+  const pausa = r => wait(r.type === 'sp' ? (r.c === 3 ? 3100 : 1900) : r.type === 'play' ? 520 : r.type === 'bid' ? 650 : r.type === 'raise' ? 2100 : 1150);
   const berra = (s, k) => { const e = $('grito'); e.textContent = s; e.dataset.k = k; e.classList.toggle('longo', s.length > 6); e.classList.remove('vai'); void e.offsetWidth; e.classList.add('vai'); };
   // bebeu a última dose: roda e cai para trás
   async function capota(i) {
@@ -119,13 +137,13 @@ export function rodadas(x) {
 
   // ---------- minha vez ----------
   function openInput(done) {
-    const G = x.G(), t = G.t; G.input = true; G.virada = false; snd.fx('turn'); x.zum(); const go = a => { x.shut(); draw(); done(a); }, l = tr() ? t.legal(0) : {};
+    const G = x.G(), t = G.t; G.input = true; G.virada = false; snd.fx('turn'); x.zum(); const go = a => { const e = $('palco'), voa = a.type === 'bid' && !e.hidden; x.shut(); if (voa) { e.hidden = false; e.inert = true; guarda(e, sc().screen(-1, 'bet')); } draw(); done(a); }, l = tr() ? t.legal(0) : {};
     G.jogar = k => { const c = t.p[0].cards[k]; if (c != null && t.phase === 'play') go({ type: 'play', c, h: G.virada && l.hide }); };
     // 10 segundos para o palpite e para cada carta; contra o computador, o relógio espera se uma janela estiver aberta
     G.deadline = Date.now() + G.turn * 1000; const rel = () => { if (x.G() !== G || !G.input) return; if (!ONLINE() && (x.parado() || document.hidden)) G.deadline += 200; if (Date.now() >= G.deadline) return go(sozinho(t, 0)); G.clock = setTimeout(rel, 200); }; G.clock = setTimeout(rel, 200);
     const sobe = l.raise ? btn(`${grito(t, t.esc.indexOf(l.raise))} (${l.raise})`, () => go({ type: 'raise' }), t.phase === 'ask' ? '' : 'sim') : null, a = [];
-    if (t.phase === 'bid' && t.testa) { const ok = t.bids(); a.push(...[['Faço uma', 1], ['Não faço nenhuma', 0]].map(([n, c]) => { const b = btn(n, () => go({ type: 'bid', c }), 'sim'); b.disabled = !ok.includes(c); return b; })); if (ok.length < 2) say(`Você fala por último: não pode ${ok[0] ? 'passar' : 'fazer uma'}`, 3500); }
-    else if (t.phase === 'bid') { const ok = t.bids(); let n = 0; const tp = Array.from({ length: t.k }, (_, k) => { const b = btn('', () => { n = n === k + 1 ? k : k + 1; snd.fx('caps'); sh(); }, 'tampa'); b.setAttribute('aria-label', pl(k + 1, 'tampinha')); return b; }), vai = btn('', () => go({ type: 'bid', c: n }), 'sim vai'), sh = () => { tp.forEach((b, k) => b.setAttribute('aria-pressed', k < n)); vai.disabled = !ok.includes(n); vai.textContent = vai.disabled ? `${n} não pode` : n ? `Faço ${n}` : 'Não faço nenhuma'; }; sh(); a.push(...tp, vai); if (ok.length <= t.k) say(`Você fala por último: não pode pedir ${t.k - t.sum}`, 3500); }
+    if (t.phase === 'bid' && t.testa) { const ok = t.bids(); palpita(ok, go, ...[['Faço uma', 1], ['Não faço nenhuma', 0]].map(([n, c]) => { const b = btn(n, () => go({ type: 'bid', c }), 'sim'); b.disabled = !ok.includes(c); return b; })); }
+    else if (t.phase === 'bid') { const ok = t.bids(); let n = 0; const tp = Array.from({ length: t.k }, (_, k) => { const b = btn('', () => { n = n === k + 1 ? k : k + 1; snd.fx('caps'); sh(); }, 'tampa'); b.setAttribute('aria-label', pl(k + 1, 'tampinha')); return b; }), vai = btn('', () => go({ type: 'bid', c: n }), 'sim vai'), sh = () => { tp.forEach((b, k) => b.setAttribute('aria-pressed', k < n)); vai.disabled = !ok.includes(n); vai.textContent = vai.disabled ? `${n} não pode` : n ? `Faço ${n}` : 'Não faço nenhuma'; }; sh(); const f = line('caps', ''); f.append(...tp); palpita(ok, go, f, vai); }
     else if (t.phase === 'ask') { a.push(btn('Correr', () => go({ type: 'no' }), 'no'), btn(`Aceitar (${t.esc[t.ask]})`, () => go({ type: 'yes' }), 'sim')); if (sobe) a.push(sobe); }
     else if (t.phase === 'onze') { a.push(btn(`Correr (eles ganham ${t.esc[0]})`, () => go({ type: 'no' }), 'no'), btn(`Jogar valendo ${t.esc[1]}`, () => go({ type: 'yes' }), 'sim')); }
     else {
@@ -133,6 +151,12 @@ export function rodadas(x) {
       if (l.hide) { const b = btn('Jogar virada', () => { G.virada = !G.virada; b.classList.toggle('on', G.virada); b.setAttribute('aria-pressed', G.virada); b.textContent = G.virada ? 'Virada: escolha' : 'Jogar virada'; }); b.setAttribute('aria-pressed', false); a.push(b); }
     }
     draw(); $('acoes').replaceChildren(...a); ui();
+  }
+  // o palpite aparece grande, logo acima das suas cartas
+  function palpita(ok, go, ...itens) {
+    const t = T(), e = palco('palpite' + (t.testa ? ' testa' : ''), ''), fora = Array.from({ length: t.k + 1 }, (_, n) => n).find(n => !ok.includes(n)), l = line('botoes', '');
+    e.append(line('tit', t.testa ? 'Você faz esta?' : 'Quantas você faz?'), line('sub', (t.testa ? 'Você vê a carta dos outros, mas não a sua. ' : '') + (t.sum ? `A mesa já pediu ${t.sum} de ${t.k}. ` : '') + (fora == null ? '' : `Você fala por último: ${fora ? `não pode pedir ${fora}` : 'não pode passar'}.`)));
+    if (t.testa) { l.append(...itens); e.append(l); } else e.append(...itens);
   }
   // explica a especial e pergunta em quem, ou para que lado
   function escolhe(c, a, go) {
@@ -201,10 +225,10 @@ export function rodadas(x) {
   const cd = s => s.split(' ').map(k => VAL.indexOf(k.slice(0, -1)) * 4 + 'cdhs'.indexOf(k.slice(-1))), mini = s => `<div class="mini">${cd(s).map(c => x.cardEl(c)).join('')}</div>`;
   function forca() {
     const G = x.G(), v = G.t.vira, fixa = G.mode === 'mineiro', r = v == null ? null : VAL[manilha(v)], li = (a, b) => `<li><span>${a}</span>${b}</li>`;
-    x.dialog('<h2>Quem ganha de quem</h2><p>Da mais fraca para a mais forte. Fora as manilhas, o naipe não conta: cartas iguais empatam.</p><ol class="rank">' + li('As comuns', '<b>4, 5, 6, 7, Q, J, K, A, 2, 3</b>') + (fixa ? li('Sete de ouros', mini('7d')) + li('Espadilha', mini('As')) + li('Sete de copas', mini('7h')) + li('Zap, a mais forte', mini('4c')) : (r ? li('Manilhas desta mão', mini(['d', 's', 'h', 'c'].map(s => r + s).join(' '))) : '') + li('Como sai a manilha', '<small>É a seguinte à carta que virou. Virou 3, volta para o 4</small>')) + '</ol>');
+    x.dialog('<h2>Quem ganha de quem</h2><p>Da mais fraca para a mais forte. Fora as manilhas, o naipe não conta: cartas iguais empatam.</p><ol class="rank">' + li('As comuns', '<b>4, 5, 6, 7, Q, J, K, A, 2, 3</b>') + (fixa ? li('Sete de ouros', mini('7d')) + li('Espadilha', mini('As')) + li('Sete de copas', mini('7h')) + li('Zap, a mais forte', mini('4c')) : (r ? li('Manilhas desta mão', mini(['d', 's', 'h', 'c'].map(s => r + s).join(' '))) : '') + li('Como sai a manilha', '<small>O jogo sorteia uma a cada distribuição</small>')) + '</ol>');
   }
   function ajuda(g) {
-    const m = MODES[g], e = m.esc, t = T(), FIM = t.fim, base = '<p>O baralho não tem 8, 9 nem 10. A força das cartas, da menor para a maior, é 4, 5, 6, 7, Q, J, K, A, 2, 3. ', man = g === 'mineiro' ? 'Acima de todas ficam as quatro manilhas fixas: 4 de paus, 7 de copas, ás de espadas e 7 de ouros.</p>' : 'A carta virada na mesa escolhe a manilha: é a carta seguinte à vira, e ganha de todas. Entre manilhas, vale paus, copas, espadas e ouros.</p>';
+    const m = MODES[g], e = m.esc, t = T(), FIM = t.fim, base = '<p>O baralho não tem 8, 9 nem 10. A força das cartas, da menor para a maior, é 4, 5, 6, 7, Q, J, K, A, 2, 3. ', man = g === 'mineiro' ? 'Acima de todas ficam as quatro manilhas fixas: 4 de paus, 7 de copas, ás de espadas e 7 de ouros.</p>' : 'A cada distribuição o jogo sorteia uma manilha, que ganha de todas. Entre as manilhas, da menor para a maior: ouros, espadas, copas e paus.</p>';
     x.dialog(`<h2>${m.n}</h2>` + (m.truco ? `<p>Cada pessoa recebe três cartas. Quem ganhar duas das três rodadas leva a mão, que vale ${pl(e[0], 'ponto')}. Vence quem chegar primeiro a ${FIM}.</p>${base}${man}<p>Na sua vez, você pode pedir <b>truco</b> e subir o valor para ${e[1]}. O outro lado corre, aceita ou aumenta para ${e[2]}, ${e[3]} e ${e[4]}. Quem corre entrega o valor que já estava valendo.</p><p>Se a primeira rodada empatar, quem ganhar a segunda leva. Se empatar depois, vale quem ganhou a primeira.</p>${t.cob ? '<p>Da segunda rodada em diante dá para jogar uma carta <b>virada</b>, que não ganha de ninguém.</p>' : ''}<p>Com ${FIM - e[0]} pontos, a dupla olha as cartas e decide se joga valendo ${e[1]} ou se corre. Com os dois lados em ${FIM - e[0]}, é mão de ferro: todo mundo joga sem ver as cartas.</p>`
       : `<p>Antes de jogar, cada pessoa diz quantas vazas vai fazer. A cada vaza, todos jogam uma carta e a mais forte leva.</p><p>O palpite é marcado com tampinhas. Errou, para mais ou para menos? Bebe uma dose por vaza de diferença. Cada pessoa tem ${t.max} doses na mesa: quem beber todas <b>capota</b>, e a última pessoa sentada vence.</p><p>As rodadas começam com 3 cartas, descem até 1, sobem até 5 e voltam. Na rodada de 1, a carta vai na <b>testa</b>: você vê a dos outros, mas não a sua, e diz se faz uma ou nenhuma. Quem fala por último não pode fechar a conta: a soma dos palpites nunca é igual ao número de cartas.</p>${base}${man}<p>Se as cartas mais fortes empatarem, a vaza <b>melou</b> e ninguém leva.</p>` + (t.esp ? `<h2>Cartas especiais</h2><p>Cada pessoa recebe uma por rodada, em segredo. Use na sua vez, antes de jogar a carta. A estrela mostra quem ainda não usou.</p><ol class="rank">${ESP.slice(1).map(e => `<li><span>${e.n}</span><small>${e.d}</small></li>`).join('')}</ol>` : '')));
   }

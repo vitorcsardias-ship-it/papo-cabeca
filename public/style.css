@@ -237,3 +237,22 @@ dialog h2{color:var(--r);font-size:30px}dialog button{background:var(--b);color:
 /* janela pequena e tablet: a ordem vira uma linha só, embaixo de tudo, para não tapar ninguém */
 @media(min-width:621px) and (max-width:999px) and (min-height:561px){#ordem,[data-modo=vaza] #tento:has(.rod)~#ordem{top:auto;bottom:6px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:7px;padding:4px 8px;white-space:nowrap}#ordem[hidden]{display:none!important}#ordem .seq b{min-width:20px;height:24px}#ordem .man b{min-width:33px}#ordem strong{font-size:13px}#ordem small:first-of-type{display:none}[data-modo=vaza] #mesa{padding-bottom:48px}}
 @media(min-width:621px) and (max-width:720px) and (min-height:561px){#ordem small{display:none}}
+
+/* palco: o sorteio da manilha e o palpite, grandes na tela */
+#palco{position:fixed;z-index:4;left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100vw - 16px);display:grid;justify-items:center;text-align:center;color:#2a1610}#palco[hidden]{display:none}
+#palco.sorte{top:0;bottom:22vh;align-content:center;gap:14px;pointer-events:none;animation:palco .3s both cubic-bezier(.2,1.5,.4,1)}
+#palco.sorte p{margin:0;font:400 clamp(30px,8vw,62px)/1.05 Shrikhand,Georgia,serif;color:#fff4d6;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 5px 0 var(--r),0 10px 24px rgba(0,0,0,.6)}#palco.sorte strong{font-weight:400;color:var(--y);font-size:1.35em}
+#palco .roda{display:flex;gap:clamp(6px,1.4vw,14px)}#palco .roda b{display:grid;place-content:center;justify-items:center;width:clamp(120px,30vw,170px);aspect-ratio:.71;background:#fffdf4;border-radius:14px;font-size:clamp(80px,20vw,118px);line-height:1;box-shadow:0 0 0 5px var(--y),0 14px 30px rgba(0,0,0,.55)}
+#palco.fim .roda b{width:clamp(74px,20vw,140px);font-size:clamp(38px,10vw,72px);animation:abre .38s both cubic-bezier(.2,1.5,.4,1)}#palco .roda b:nth-child(2){animation-delay:.07s}#palco .roda b:nth-child(3){animation-delay:.14s}#palco .roda b:nth-child(4){animation-delay:.21s}#palco .roda i{font-style:normal;font-size:.95em}#palco .roda .v{color:#c8261c}
+#palco.palpite{bottom:calc(var(--mesa,240px) + 34px);gap:8px;padding:14px 22px 18px;background:#f6ead0;border-radius:14px;box-shadow:0 0 0 4px var(--y),0 12px 34px rgba(0,0,0,.6);animation:palco .28s both cubic-bezier(.2,1.5,.4,1)}
+#palco .tit{font:400 clamp(26px,6.5vw,40px)/1.1 Shrikhand,Georgia,serif;color:#a3271a}#palco .sub{font-weight:700;font-size:15px;max-width:440px}#palco .sub:empty{display:none}
+#palco .caps{display:flex;gap:clamp(6px,2vw,14px);justify-content:center;padding:6px 0}#palco .tampa{width:clamp(54px,15.5vw,92px);height:auto;min-height:0;aspect-ratio:1;padding:0;border-radius:50%;background:radial-gradient(circle,#8f9a9e 0 52%,#6b7579 54% 66%,transparent 68%),repeating-conic-gradient(#b9c3c7 0 9deg,#7d878b 9deg 18deg);box-shadow:0 5px 8px rgba(0,0,0,.45);transition:translate .12s,scale .12s}
+#palco .tampa[aria-pressed=true]{background:radial-gradient(circle,#ffd44d 0 52%,#c77f0c 54% 66%,transparent 68%),repeating-conic-gradient(#ffc21f 0 9deg,#c77f0c 9deg 18deg);translate:0 -7px;scale:1.06}
+#palco .sim{min-height:60px;font-size:23px;padding:8px 26px;border-radius:8px;box-shadow:0 4px 0 #a86a08}#palco .vai{width:100%}#palco .botoes{display:flex;gap:10px}#palco button:disabled{opacity:.45}
+@keyframes palco{from{opacity:0;transform:scale(.6)}}@keyframes abre{from{opacity:0;transform:translateY(30px) scale(.5)}}
+@media(max-height:560px){#palco.palpite{padding:6px 14px 10px;gap:4px;bottom:calc(var(--mesa,110px) - 6px)}#palco .tit{font-size:21px}#palco .sub{font-size:13px}#palco .tampa{width:50px}#palco .sim{min-height:44px;font-size:17px}#palco.sorte p{font-size:34px}#palco .roda b{width:92px;font-size:64px}#palco.fim .roda b{width:78px;font-size:40px}}
+@media(max-width:400px){#palco.palpite{padding:12px 12px 14px}#palco .botoes{gap:8px}#palco .sim{font-size:19px;padding:8px 14px}}
+@media(prefers-reduced-motion:reduce){#palco,#palco .roda b{animation:none!important}}
+/* o tempo também corre dentro do painel do palpite; no celular ele substitui o relógio, que ficaria escondido atrás */
+#palco.palpite{overflow:hidden}#palco.palpite::before{content:'';position:absolute;left:0;top:0;height:7px;width:calc(var(--p,1)*100%);background:var(--r);transition:width .3s linear}
+@media(max-width:620px) and (min-height:561px){body:has(#palco.palpite:not([hidden])) :is(#relogio,#lado,#bReage){visibility:hidden}}

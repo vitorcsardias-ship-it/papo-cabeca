@@ -124,7 +124,7 @@ async function loop() {
     }
   }
 }
-const fresh = () => { skip = false; Object.assign(G, { open: {}, tells: [], known: {}, heat: {}, taunted: false, used: {}, nextCard: null, pot: 0, n: 0, input: false, deadline: 0 }); sc.clear(); $('acoes').replaceChildren(); $('flagra').hidden = true; };
+const fresh = () => { skip = false; Object.assign(G, { open: {}, tells: [], known: {}, heat: {}, taunted: false, used: {}, nextCard: null, pot: 0, n: 0, input: false, deadline: 0 }); sc.clear(); $('acoes').replaceChildren(); $('flagra').hidden = $('palco').hidden = true; };
 async function hand() {
   if (VZ()) return V.hand();
   const t = G.t; G.hand++; const l = Math.min(SBS.length - 1, (G.hand - 1) / EVERY | 0), up = SBS[l] !== t.sb && G.hand > 1; t.sb = SBS[l]; t.bb = 2 * t.sb;
@@ -218,7 +218,7 @@ async function showTrick(i, w, by, n, arg, priv) {
 
 // ---------- minha vez ----------
 const btn = (t, f, c = '') => { const b = document.createElement('button'); b.className = c; b.textContent = t; b.onclick = f; return b; };
-function shut() { G.input = false; G.onpick = null; G.main = null; clearTimeout(G.clock); tags.forEach(e => e.plate.classList.remove('pick')); $('cartas').classList.remove('troca'); $('acoes').replaceChildren(); }
+function shut() { G.input = false; G.onpick = null; G.main = null; clearTimeout(G.clock); $('palco').hidden = true; tags.forEach(e => e.plate.classList.remove('pick')); $('cartas').classList.remove('troca'); $('acoes').replaceChildren(); }
 function openInput(done) {
   const t = G.t; G.input = true; snd.fx('turn'); zum(); draw(); const go = a => { shut(); draw(); done(a); };
   if (ONLINE()) G.clock = setTimeout(() => go({ type: t.legal(0).call ? 'fold' : 'call' }), G.turn * 1000);
@@ -519,7 +519,7 @@ async function play(e) {
 function askMe() { if (VZ()) return V.askMe(); G.asked = G.n; const n = G.n; openInput(a => { O.room.presence({ act: { k: G.key, n, t: a.type, to: a.to || 0 } }).catch(() => {}); $('acoes').replaceChildren(line('', 'Jogada enviada')); }); }
 setInterval(() => {
   const r = $('relogio'); r.hidden = !(G?.deadline && G.live); if (r.hidden) { r.dataset.s = ''; return; } const i = G.t.turn, f = Math.max(0, G.deadline - Date.now()) / 1000, s = Math.ceil(f), meu = !i && !G.espia;
-  r.style.setProperty('--p', Math.min(1, f / G.turn)); r.className = (meu ? 'eu ' : '') + (s <= 3 ? 'fim' : ''); if (r.dataset.s !== String(s)) { r.dataset.s = s; r.firstChild.textContent = s; if (meu && s <= 3 && s > 0) snd.fx('knock'); } $('info').textContent = i || G.espia ? `Vez de ${nameOf(i)}, ${s}s` : `Sua vez, ${s}s`;
+  r.style.setProperty('--p', Math.min(1, f / G.turn)); $('palco').style.setProperty('--p', Math.min(1, f / G.turn)); r.className = (meu ? 'eu ' : '') + (s <= 3 ? 'fim' : ''); if (r.dataset.s !== String(s)) { r.dataset.s = s; r.firstChild.textContent = s; if (meu && s <= 3 && s > 0) snd.fx('knock'); } $('info').textContent = i || G.espia ? `Vez de ${nameOf(i)}, ${s}s` : `Sua vez, ${s}s`;
 }, 150);
 
 // ---------- squad e salão online ----------
@@ -633,7 +633,7 @@ const help = () => VZ() ? V.ajuda(G.mode) : dialog(`<h2>Como se joga</h2><p>Cada
 const V = rodadas({ $, btn, line, talk, say, draw, wait, guard, pick, D, send, seal, open, publish, whoList, nameOf, tique, fresh, onTurn, shut, ui, keep, leaveSeat, ask, resumo, festa, revanche, zum, menu, newGame, dialog, cardEl, pres, gone, loc, back, speak, rec, save, snd, BY, pub: () => pub, sc: () => sc, tags: () => tags, pot: () => potTag, room: () => O.room, G: () => G, ONLINE, parado: () => dlg.open });
 
 // ---------- menu ----------
-function home() { document.body.dataset.modo = ''; $('tento').hidden = $('ordem').hidden = true; $('labels').replaceChildren(); $('flagra').hidden = $('festa').hidden = true; $('grito').classList.remove('vai'); sc.solta(); sc.doses(null); sc.S.pinga = false; say(''); if (dlg.open) dlg.close(); $('topo').hidden = $('mesa').hidden = true; $('menu').hidden = false; sc.clear(); $('menu').dataset.t = 'mesa'; preview(); }
+function home() { document.body.dataset.modo = ''; $('tento').hidden = $('ordem').hidden = $('palco').hidden = true; $('labels').replaceChildren(); $('flagra').hidden = $('festa').hidden = true; $('grito').classList.remove('vai'); sc.solta(); sc.doses(null); sc.S.pinga = false; say(''); if (dlg.open) dlg.close(); $('topo').hidden = $('mesa').hidden = true; $('menu').hidden = false; sc.clear(); $('menu').dataset.t = 'mesa'; preview(); }
 function tela(t) { // o menu mostra uma coisa por vez
   $('menu').dataset.t = t; for (const e of $('escolha').children) e.hidden = e.dataset.t !== t; $('painel').scrollTop = 0; preview(); ranking(); ui();
 }
@@ -654,6 +654,7 @@ function setup() {
 function ui() {
   const m = !$('menu').hidden, lado = m && matchMedia('(min-width:700px) and (orientation:landscape)').matches ? $('painel').offsetWidth : 0; // no computador o menu fica à esquerda
   const h = lado ? 0 : Math.min(innerHeight * .72, (m ? $('painel') : $('mesa')).offsetHeight), pad = !m ? 0 : lado ? 1 : $('placa').getBoundingClientRect().bottom;
+  if (!m) document.documentElement.style.setProperty('--mesa', $('mesa').offsetHeight + 'px');
   if (Math.abs(sc.S.ui - h) > 1 || sc.S.pad !== pad || sc.S.lado !== lado) { Object.assign(sc.S, { ui: h, pad, lado }); sc.layout(); }
 }
 addEventListener('resize', () => sc && ui());

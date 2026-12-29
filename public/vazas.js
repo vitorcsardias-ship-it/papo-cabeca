@@ -8,7 +8,7 @@ const FIXAS = [5 * 4 + 1, 12 * 4 + 3, 5 * 4 + 2, 2 * 4]; // mineiro: 7 de ouros,
 export const MODES = {
   poker: { n: 'Poker', d: 'Texas Hold\'em valendo tampinha. Quem limpar a mesa ganha.' },
   mineiro: { n: 'Truco Mineiro', truco: true, esc: [2, 4, 8, 10, 12], d: 'Manilhas fixas, e a mão começa valendo 2.' },
-  paulista: { n: 'Truco Paulista', truco: true, esc: [1, 3, 6, 9, 12], d: 'A vira escolhe a manilha, e a mão começa valendo 1.' },
+  paulista: { n: 'Truco Paulista', truco: true, esc: [1, 3, 6, 9, 12], d: 'A manilha é sorteada a cada mão, que começa valendo 1.' },
   capote: { n: 'Capote', d: 'Palpite com tampinhas. Errou, bebe uma dose. Bebeu todas, capotou!' },
 };
 export const FIM = 12;
@@ -19,7 +19,7 @@ export const regra = r => ({ p: PONTOS.includes(r?.p) ? r.p : FIM, c: r?.c !== f
 export const ESP = [null,
   { n: 'Passa a saideira', d: 'Se você errar o palpite, uma das suas doses vai para quem você escolher.', alvo: true },
   { n: 'Olho gordo', d: 'Espie uma carta da mão de alguém. Só você vê.', alvo: true },
-  { n: 'Troca a vira', d: 'Sai uma vira nova e a manilha muda para todo mundo.' },
+  { n: 'Troca a manilha', d: 'O jogo sorteia outra manilha para todo mundo.' },
   { n: 'Mundo ao contrário', d: 'Nesta vaza, a carta mais fraca é que ganha.' },
   { n: 'Pensando bem', d: 'Mude o seu palpite em uma tampinha.', muda: true },
   { n: 'Café forte', d: 'Se você errar o palpite, bebe uma dose a menos.' },
@@ -126,7 +126,7 @@ export class Capote extends Base {
 const low = (a, pw) => a.reduce((x, y) => pw(y) < pw(x) ? y : x), high = (a, pw) => a.reduce((x, y) => pw(y) > pw(x) ? y : x);
 // distribui o que ninguém viu e joga a mão até o fim; devolve a mesa simulada
 function sim(T, i, first, R) {
-  if (T.testa) first = null; const own = T.testa ? [] : T.p[i].cards, vejo = T.testa ? T.p.flatMap((p, j) => j === i ? [] : p.cards) : own, used = new Set([...vejo, ...T.gone, ...(T.vira == null ? [] : [T.vira])]), d = shuffle(DECK.filter(c => !used.has(c)), R), pw = c => S.pw(c);
+  if (T.testa) first = null; const own = T.testa ? [] : T.p[i].cards, vejo = T.testa ? T.p.flatMap((p, j) => j === i ? [] : p.cards) : own, used = new Set([...vejo, ...T.gone]), d = shuffle(DECK.filter(c => !used.has(c)), R), pw = c => S.pw(c);
   const S = Object.create(Object.getPrototypeOf(T)); Object.assign(S, T, { tb: T.tb.slice(), tricks: T.tricks.slice(), gone: [] });
   const on = new Set(T.tb.map(x => x.i)), rest = T.k - T.tricks.length; S.p = T.p.map((p, j) => ({ ...p, cards: T.testa ? (j !== i ? p.cards.slice() : on.has(j) ? [] : d.splice(0, 1)) : j === i ? own.slice() : p.fold ? [] : d.splice(0, rest - (on.has(j) ? 1 : 0)) }));
   if (S.phase === 'ask') { S.phase = 'play'; S.turn = T.back; S.ask = null; } else if (S.phase === 'onze') { S.phase = 'play'; S.turn = S.lead; }
