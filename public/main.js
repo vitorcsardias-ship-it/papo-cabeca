@@ -2,6 +2,7 @@ import { Table, score, cat, handName, decide, HANDS, VAL, SUIT } from './poker.j
 import { PEOPLE, BY, TAUNT } from './people.js';
 import * as snd from './sound.js';
 import { connect, seal, open, pub, cid } from './net.js';
+import { voo } from './voo.js';
 import { MODES, novaMesa, regra, ESP, DOSES, PONTOS, VIDAS } from './vazas.js';
 import { rodadas } from './modos.js';
 import { tabela, valida, VITORIA, PRESENCA } from './ranking.js';
@@ -51,8 +52,8 @@ function frame() {
   // o que está preso no alto da tela: placar e faixa das cartas. O nome desvia para baixo
   const FIXO = ['tento', 'ordem'].map(k => { const e = $(k), r = e.hidden ? null : e.getBoundingClientRect(); return r && r.width && r.top < 110 ? { x: r.left + r.width / 2, w: r.width / 2, b: r.bottom } : null; }).filter(Boolean);
   // o nome fica em cima da cabeça, nunca na mesa; se duas placas se encostam, a de trás sobe
-  const nomes = tags.map((t, i) => { const [x, y] = sc.screen(i, 'top'), w = t.plate.firstChild.offsetWidth / 2, h = t.plate.firstChild.offsetHeight; return { t, w, h, x: Math.max(w + 4, Math.min(innerWidth - w - 4, x)), y: y - h }; }).sort((a, b) => b.y - a.y);
-  nomes.forEach((a, k) => { if (a.w) for (let n = 0; n < 4; n++) { const o = nomes.slice(0, k).find(o => o.w && Math.abs(o.x - a.x) < o.w + a.w + 3 && a.y < o.y + o.h + 3 && o.y < a.y + a.h + 3); if (!o) break; a.y = o.y - a.h - 4; } for (const o of FIXO) if (Math.abs(o.x - a.x) < o.w + a.w + 4 && a.y < o.b + 4) a.y = o.b + 4; a.y = Math.max(50, a.y); put(a.t.plate, [a.x, a.y]); put(a.t.top, [a.x, a.y - 4]); });
+  const nomes = tags.map((t, i) => { const [x, y] = sc.screen(i, 'top'), w = t.plate.firstChild.offsetWidth / 2, h = t.plate.firstChild.offsetHeight; if (sc.S.voo && (x < -60 || x > innerWidth + 60)) return { t, w: 0, fora: true, y: -9999 }; return { t, w, h, x: Math.max(w + 4, Math.min(innerWidth - w - 4, x)), y: y - h }; }).sort((a, b) => b.y - a.y);
+  nomes.forEach((a, k) => { if (a.fora) { put(a.t.plate, [-999, -999]); put(a.t.top, [-999, -999]); return; } if (a.w) for (let n = 0; n < 4; n++) { const o = nomes.slice(0, k).find(o => o.w && Math.abs(o.x - a.x) < o.w + a.w + 3 && a.y < o.y + o.h + 3 && o.y < a.y + a.h + 3); if (!o) break; a.y = o.y - a.h - 4; } for (const o of FIXO) if (Math.abs(o.x - a.x) < o.w + a.w + 4 && a.y < o.b + 4) a.y = o.b + 4; a.y = Math.max(50, a.y); put(a.t.plate, [a.x, a.y]); put(a.t.top, [a.x, a.y - 4]); });
   tags.forEach((t, i) => { if (t.bet.firstChild.firstChild) cabe(t.bet, sc.screen(i, 'bet')); });
   put(tags.me.bet, sc.screen(-1, 'bet')); put(potTag, sc.screen(0, VZ() ? 'vale' : 'pot'));
 }
@@ -463,6 +464,8 @@ async function festa(r, ms) {
 // avisa que é a sua vez: vibra (onde o aparelho deixa) e muda o título da aba
 const NOME = document.title; function zum(p = 70) { if (opt.vib) try { navigator.vibrate?.(p); } catch { /* sem vibração */ } if (document.hidden) document.title = 'Sua vez! ' + NOME; }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = NOME; });
+const VOO = voo({ $, sc: () => sc, ui, fala: say, preso: () => dlg.open, pode: () => !!G && !!sc && !$('mesa').hidden && $('menu').hidden && !dlg.open && (G.espia || !G.in[0]), vivos: () => G.ids.map((_, i) => ({ i, n: nameOf(i) })).filter(({ i }) => i && G.in[i]), mao: i => { const c = VZ() && G.live ? (G.testa ? [G.testa[i]] : G.vistas?.[i] || []) : []; return c.filter(k => k != null && !G.t.gone.includes(k)).map(k => cardEl(k)); } });
+setInterval(() => VOO.confere(), 250);
 setInterval(() => { const e = $('plateia'); if (G && !G.in[0] && !$('mesa').hidden) { e.hidden = false; e.textContent = 'Assistindo'; return; } if (!G || !O) { e.hidden = true; return; } const w = G.role === 'host' ? whoList() : O.last?.hd.w || [], n = O.room.peers().filter(p => (p.sameTab ? G.espia : p.presence.j) && !w.includes(p.peer)).length; e.hidden = !n; e.textContent = G.espia ? 'Assistindo' : `${n} assistindo`; }, 700);
 
 // ---------- mesa online: quem acompanha ----------

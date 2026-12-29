@@ -396,7 +396,7 @@ export function createScene(canvas, cen) {
     const dist = Math.max(S.pad ? 5.6 : S.portrait ? 7.2 : 6.3, need / (Math.tan(fov / 2) * la)) / vis;
     cam.aspect = w / h; S.cam = look.clone().addScaledVector(dir, dist * 1.02); S.look = look;
     if (S.pad && S.perto && n) { const g = S.seats[0].g, k = g.scale.x; look.set(0, 1.02 * k, g.position.z); S.cam = look.clone().addScaledVector(new T.Vector3(.16, .1, 1).normalize(), Math.max(3.9, 1.15 / (Math.tan(fov / 2) * la)) * k / vis); } // de perto na escolha do personagem
-    cam.setViewOffset(w, h, -S.lado / 2, (ui - S.pad) / 2, w, h);
+    if (S.voo) cam.clearViewOffset(); else cam.setViewOffset(w, h, -S.lado / 2, (ui - S.pad) / 2, w, h);
     cam.updateProjectionMatrix(); place();
   }
   const far = (i, o) => { const a = angle(i); return a < 0 ? a + o : a - o; }; // desvia para o fundo, longe das cartas da mesa
@@ -406,12 +406,12 @@ export function createScene(canvas, cen) {
   const hpos = (i, k, open) => { const a = angle(i), p = at(a, open ? .66 : .7, .015 + k * .012); const s = open ? .3 : S.K > 2 ? .09 : .16; p.x += (2 * k - S.K + 1) * s; return p; };
   // carta jogada para entre o centro e quem jogou; i = null é a vira. x.j = o desvio de cada arremesso
   // leque na mão de quem joga: as costas das cartas viradas para a mesa
-  const q1s = new T.Quaternion(), q2s = new T.Quaternion(), EX = new T.Vector3(1, 0, 0), EY = new T.Vector3(0, 1, 0), LEQ = .62;
+  const q1s = new T.Quaternion(), q2s = new T.Quaternion(), EX = new T.Vector3(1, 0, 0), EY = new T.Vector3(0, 1, 0), EZ = new T.Vector3(0, 0, 1), LEQ = .62;
   const leque = (i, k, n) => {
     if (S.hole[i]?.[k]?.userData.testa) { const g = S.seats[i].g, h = g.userData.head, p = new T.Vector3(0, 1.04, .74), q = new T.Quaternion(); g.updateMatrixWorld(true); h.localToWorld(p); h.getWorldQuaternion(q); return { p, q: q.multiply(q1s.setFromAxisAngle(EX, 1.45)), z: g.scale.x * (S.portrait ? 1.05 : .72) }; }
     const g = S.seats[i].g, z = g.scale.x, p = new T.Vector3(0, -.86, 0); g.updateMatrixWorld(true); g.userData.arms[0].localToWorld(p);
-    const q = g.quaternion.clone().multiply(q1s.setFromAxisAngle(EX, 1.2)).multiply(q2s.setFromAxisAngle(EY, -(k - (n - 1) / 2) * (n > 3 ? .24 : .3)));
-    return { q, p: p.add(new T.Vector3(.04, .02 + k * .012, -.36 * LEQ * 1.05).applyQuaternion(q).multiplyScalar(z)), z: z * LEQ };
+    const q = g.quaternion.clone().multiply(q1s.setFromAxisAngle(EX, S.voo && S.hole[i]?.[k]?.userData.x != null ? 1.95 : 1.2)).multiply(q2s.setFromAxisAngle(EY, -(k - (n - 1) / 2) * (n > 3 ? .24 : .3)));
+    p.add(new T.Vector3(.04, .02 + k * .012, -.36 * LEQ * 1.05).applyQuaternion(q).multiplyScalar(z)); if (S.hole[i]?.[k]?.userData.x != null) q.multiply(q2s.setFromAxisAngle(EZ, Math.PI)); return { q, p, z: z * LEQ }; // com a frente de verdade: ela fica virada para o dono
   };
   const segura = () => S.seats.forEach((s, i) => { const l = S.hole[i] || []; s.g.userData.leque = l.some(c => !c.userData.open && !c.userData.testa); l.forEach((c, k) => { if (!c.userData.mao) return; const f = leque(i, k, l.length); c.position.copy(f.p); c.quaternion.copy(f.q); c.scale.setScalar(f.z); }); });
   const tpos = (i, j) => { const p = i == null ? new T.Vector3(0, 0, -.08) : i < 0 ? new T.Vector3(0, 0, S.rz * .45) : at(angle(i), .36 + .16 * Math.min(1, Math.abs(angle(i)))); p.y = .012; if (j) { p.x += j.x; p.z += j.z; p.y += j.n * .01; } return p; };
@@ -458,10 +458,10 @@ export function createScene(canvas, cen) {
     clear() { play.clear(); S.board = []; S.tb = []; S.hole = {}; S.bets = {}; S.pot = null; S.pal = {}; },
     dealer(i) { S.dealer = i; lemon.visible = true; return move(lemon, lem(i), 350, .4); },
     // testa = a carta vai para a testa, virada para os outros; x = que carta é
-    dealTo(i, k, ms, testa, x) { const c = card(x); c.userData.testa = !!testa; c.rotation.set(0, 0, 0); c.position.copy(S.dealer != null ? lem(S.dealer) : new T.Vector3()); c.position.y = .2; if (i < 0) { play.add(c); return move(c, new T.Vector3(k * .3 - .15, .4, S.rz + 1.6), ms, .5).then(() => play.remove(c)); } c.scale.setScalar(.5); play.add(c); const l = S.hole[i] ??= []; l.push(c); const o = c.position.clone(), q0 = c.quaternion.clone();
+    dealTo(i, k, ms, testa, x) { const c = card(x); c.userData.testa = !!testa; if (!testa && x != null) c.userData.x = x; c.rotation.set(0, 0, 0); c.position.copy(S.dealer != null ? lem(S.dealer) : new T.Vector3()); c.position.y = .2; if (i < 0) { play.add(c); return move(c, new T.Vector3(k * .3 - .15, .4, S.rz + 1.6), ms, .5).then(() => play.remove(c)); } c.scale.setScalar(.5); play.add(c); const l = S.hole[i] ??= []; l.push(c); const o = c.position.clone(), q0 = c.quaternion.clone();
       return tween(ms, e => { if (!S.seats[i] || c.userData.mao || !l.includes(c)) return; const f = leque(i, l.indexOf(c), l.length); c.position.lerpVectors(o, f.p, e); c.position.y += Math.sin(e * Math.PI) * .4; c.quaternion.copy(q0).slerp(f.q, e); c.scale.setScalar(.5 + (f.z - .5) * e); if (e >= 1) c.userData.mao = true; }); },
     vira(x, ms) { S.tb = S.tb.filter(o => { if (o.i === null) play.remove(o.c); return o.i !== null; }); const c = card(x); c.position.copy(S.dealer != null ? lem(S.dealer) : new T.Vector3()); c.position.y = .2; c.rotation.z = Math.PI; c.scale.setScalar(cm()); play.add(c); const j = { x: 0, z: 0, r: .12, n: 0 }; S.tb.push({ i: null, c, j }); return lanca(c, tpos(null, j), j.r, ms, .5); },
-    joga(i, x, h, ms) { const o = (S.hole[i] || []).pop(), c = card(h ? null : x); c.scale.setScalar(cm()); if (o) { c.position.copy(o.position); play.remove(o); } else c.position.set(0, .5, S.rz + 1.3); if (i >= 0) c.rotation.x = .9; if (i >= 0 && !h && !o?.userData.testa) c.rotation.z = Math.PI; play.add(c); const j = jeito(); S.tb.push({ i, c, j }); return lanca(c, tpos(i, j), j.r + (i < 0 ? 0 : -angle(i) * .22), ms); },
+    joga(i, x, h, ms) { const m = S.hole[i] || [], a = m.findIndex(c => c.userData.x === x), o = a < 0 ? m.pop() : m.splice(a, 1)[0], c = card(h ? null : x); c.scale.setScalar(cm()); if (o) { c.position.copy(o.position); play.remove(o); } else c.position.set(0, .5, S.rz + 1.3); if (i >= 0) c.rotation.x = .9; if (i >= 0 && !h && !o?.userData.testa) c.rotation.z = Math.PI; play.add(c); const j = jeito(); S.tb.push({ i, c, j }); return lanca(c, tpos(i, j), j.r + (i < 0 ? 0 : -angle(i) * .22), ms); },
     // destaca a carta que levou (w = lugar; null = empate) e depois recolhe
     leva(w) { for (const x of S.tb) if (x.i != null && x.i !== w) x.c.material = x.c.material.map((m, k) => k === 2 ? (m.userData.dim ??= Object.assign(m.clone(), { color: new T.Color('#9b937e') })) : m); },
     recolhe(w, ms) { const l = S.tb.filter(x => x.i != null); S.tb = S.tb.filter(x => x.i == null); const to = w == null ? new T.Vector3(0, .05, -.2) : w < 0 ? new T.Vector3(0, .2, S.rz + 1.4) : at(angle(w), .95, .1); return Promise.all(l.map(x => move(x.c, to, ms, .12, [0, Math.random() * 1.6 - .8, 0]).then(() => play.remove(x.c)))); },
@@ -506,6 +506,12 @@ export function createScene(canvas, cen) {
     },
     // tampinhas do palpite: prata = falta fazer, dourada = já fez, vermelha = passou da conta
     palpite(i, bid, made) { S.pal ??= {}; if (S.pal[i]) play.remove(S.pal[i]); const n = Math.max(bid, made), g = S.pal[i] = new T.Group(); for (let k = 0; k < n; k++) { const m = add(g, capGeo, k >= bid ? '#d8352a' : k < made ? '#ffc21f' : '#c9d2d6', (k % 3 - (Math.min(3, n) - 1) / 2) * .25, 0, (k / 3 | 0) * .25); m.rotation.y = k; } g.position.copy(ppos(i)); play.add(g); },
+    // voo livre de quem só assiste
+    voar(on) { if (on) { const d = cam.getWorldDirection(new T.Vector3()); S.voo = { p: cam.position.clone(), y: Math.atan2(-d.x, -d.z), i: Math.asin(d.y), mv: [0, 0, 0], v: new T.Vector3(), alvo: null }; } else { S.voo = null; S.seats.forEach(s => { s.g.userData.head.visible = true; }); } cam.near = on ? .12 : .6; lugar.visible = !!on; layout(); },
+    olha(x, y) { const o = S.voo; if (!o) return; o.alvo = null; o.y += x; o.i = Math.max(-1.35, Math.min(1.2, o.i + y)); },
+    avanca(d) { const o = S.voo; if (!o) return; o.alvo = null; o.p.addScaledVector(cam.getWorldDirection(v), d); },
+    // pelos olhos da pessoa: a cabeça dela some enquanto a câmera está ali
+    atras(i) { const o = S.voo; if (!o || !S.seats[i]) return; o.quem = i; o.alvo = {}; mira(o); },
     // câmera chega perto de alguém (-1 = meio da mesa) e volta sozinha; treme = pancada na mesa
     foco(i, ms) { if (calm) return; const s = S.seats[i]; foc = { t: performance.now() + ms, p: s ? s.g.position.clone().setY(1.05) : new T.Vector3(0, .3, 0) }; },
     // chega perto e pega a pessoa meio de perfil, pelo lado mais aberto da mesa
@@ -519,13 +525,26 @@ export function createScene(canvas, cen) {
     set(i, o) { if (S.seats[i]) Object.assign(S.seats[i].g.userData, o); },
     gone(i, now) { const g = S.seats[i].g; if (now) { g.visible = false; return; } return tween(700, k => { g.position.y = -2.6 * k * k; }).then(() => { g.visible = false; }); },
     lookAt(i) { S.seats.forEach((s, j) => { const u = s.g.userData, p = i < 0 ? new T.Vector3(0, 0, 5) : S.seats[i]?.g.position; if (!p || j === i) { u.lookTo = 0; return; } let a = Math.atan2(p.x - s.g.position.x, p.z - s.g.position.z) - s.g.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); u.lookTo = Math.max(-.75, Math.min(.75, a)) * .7; }); },
-    screen(i, what) { if (what === 'bet') v.copy(betp(i)).setY(.35); else if (what === 'pot') v.copy(potp()).setY(.1); else if (what === 'vale') v.set(0, 0, S.tb.some(x => x.i == null) ? (S.portrait ? .7 : .46) : .02); else { const g = S.seats[i].g; v.set(g.userData.bx, 0, g.userData.bz).setY(what === 'top' ? (g.userData.cai ? 1.8 : 2.02) * g.scale.x : .02); } v.project(cam); return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight]; },
+    screen(i, what) { if (what === 'bet') v.copy(betp(i)).setY(.35); else if (what === 'pot') v.copy(potp()).setY(.1); else if (what === 'vale') v.set(0, 0, S.tb.some(x => x.i == null) ? (S.portrait ? .7 : .46) : .02); else { const g = S.seats[i].g; v.set(g.userData.bx, 0, g.userData.bz).setY(what === 'top' ? (g.userData.cai ? 1.8 : 2.02) * g.scale.x : .02); } v.project(cam); if (S.voo && v.z > 1) return [-9999, -9999]; /* atrás de quem está voando */ return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight]; },
     portraits(list) {
       const c = document.createElement('canvas'), r = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(224, 224, false); r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.1;
       const s = new T.Scene(), k = new T.PerspectiveCamera(24, 1, .1, 30); s.environment = room(r); s.environmentIntensity = .5; s.add(new T.HemisphereLight('#fff', '#a65', .95)); const b = new T.DirectionalLight('#9ccaff', 1.6); b.position.set(4, 3, -4); s.add(b); const l = new T.DirectionalLight('#fff0da', 2.1); l.position.set(-2, 4, 5); s.add(l); k.position.set(.5, 1.4, 5.7); k.lookAt(0, 1.18, 0);
       const out = {}; for (const p of list) { const g = person(p); g.rotation.y = -.12; pose(g, 0); s.add(g); r.render(s, k); out[p.id] = c.toDataURL(); s.remove(g); } r.dispose(); r.forceContextLoss(); return out;
     },
   };
+  // a cadeira de quem saiu da mesa, que só aparece para quem está voando
+  const lugar = new T.Group(); chair(lugar); lugar.rotation.y = Math.PI; lugar.visible = false; G.add(lugar);
+  const LIM = { bar: [-15, 9, -1.7, 4.9, -5.9, 9.4], praia: [-19, 22, -1.8, 9, -12, 24] };
+  function mira(o) { // acompanha a mão da pessoa enquanto ninguém mexe na câmera
+    const s = S.seats[o.quem]; if (!s) { o.alvo = null; return; } const g = s.g, z = g.scale.x, f = new T.Vector3(0, 0, 1).applyQuaternion(g.quaternion), c = new T.Vector3(), h = (S.hole[o.quem] || []).filter(k => k.userData.mao && !k.userData.testa);
+    if (h.length) h.forEach(k => c.addScaledVector(k.position, 1 / h.length)); else { c.set(0, -.86, 0); g.userData.arms[0].localToWorld(c); c.addScaledVector(f, .15); }
+    const p = c.clone().addScaledVector(f, (S.portrait ? -1.35 : -1.15) * z); p.y += (S.portrait ? 1 : .8) * z; if (!S.portrait) c.y += .12; const d = c.sub(p); o.foco = d.length(); d.normalize(); o.alvo.p = p; o.alvo.y = Math.atan2(-d.x, -d.z); o.alvo.i = Math.asin(d.y);
+  }
+  function voa(o, dt) {
+    const k = Math.min(1, dt * 6), [a, b, c] = o.mv; if (a || b || c) { o.alvo = null; o.foco = 0; } if (o.alvo) mira(o); if (o.alvo) { const d = o.alvo; o.p.lerp(d.p, k * .8); o.y += Math.atan2(Math.sin(d.y - o.y), Math.cos(d.y - o.y)) * k * .8; o.i += (d.i - o.i) * k * .8; }
+    v.set(a * Math.cos(o.y) - c * Math.sin(o.y) * Math.cos(o.i), b + c * Math.sin(o.i), -a * Math.sin(o.y) - c * Math.cos(o.y) * Math.cos(o.i)).multiplyScalar(4.6); o.v.lerp(v, k); o.p.addScaledVector(o.v, dt);
+    const l = LIM[qual]; o.p.set(Math.max(l[0], Math.min(l[1], o.p.x)), Math.max(l[2], Math.min(l[3], o.p.y)), Math.max(l[4], Math.min(l[5], o.p.z))); cam.position.copy(o.p); cam.rotation.set(o.i, o.y, 0, 'YXZ'); S.seats.forEach(s => { const h = s.g.userData.head; h.getWorldPosition(v); v.y += .4; h.visible = v.distanceTo(o.p) > 1.15; }); lugar.position.set(0, 0, S.rz + .62);
+  }
   const lk = new T.Vector3(); let foc = null, fk = 0, tre = null; let slow = 0, frames = 0, last = performance.now(), mx = 0, my = 0; const cur = new T.Vector3();
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; } });
   R.setAnimationLoop(now => {
@@ -534,13 +553,13 @@ export function createScene(canvas, cen) {
     for (const s of S.seats) { const u = s.g.userData; u.look += ((u.lookTo || 0) - u.look) * Math.min(1, dt * 4); if (s.g.visible) pose(s.g, dt); } segura();
     env.tick(now);
     fk += ((foc && now < foc.t ? 1 : 0) - fk) * Math.min(1, dt * 7);
-    if (S.cam) { cur.copy(S.cam); lk.copy(S.look); if (foc && fk > .002) { cur.lerp(foc.c || foc.p, fk * (foc.c ? 1 : .36)); lk.lerp(foc.p, fk * (foc.c ? 1 : .8)); } if (!calm) { cur.x += mx * .7; cur.y -= my * .35; } if (cam.position.lengthSq() < .01) cam.position.copy(cur); cam.position.lerp(cur, Math.min(1, dt * (5 + fk * 6))); cam.lookAt(lk); }
-    if (!calm && S.tonto) cam.rotateZ(Math.sin(now / 1300) * .022 * S.tonto); if (S.cai) { cam.rotateX(S.cai * .85); cam.rotateZ(S.cai * .35); }
+    if (S.voo) voa(S.voo, real); else if (S.cam) { cur.copy(S.cam); lk.copy(S.look); if (foc && fk > .002) { cur.lerp(foc.c || foc.p, fk * (foc.c ? 1 : .36)); lk.lerp(foc.p, fk * (foc.c ? 1 : .8)); } if (!calm) { cur.x += mx * .7; cur.y -= my * .35; } if (cam.position.lengthSq() < .01) cam.position.copy(cur); cam.position.lerp(cur, Math.min(1, dt * (5 + fk * 6))); cam.lookAt(lk); }
+    if (S.voo) { /* voando ninguém fica tonto */ } else if (!calm && S.tonto) cam.rotateZ(Math.sin(now / 1300) * .022 * S.tonto); if (S.cai && !S.voo) { cam.rotateX(S.cai * .85); cam.rotateZ(S.cai * .35); }
     if (tre) { const e = (now - tre.t) / tre.ms, k = e < 1 ? tre.f * (1 - Math.max(0, e)) ** 2 : 0; cam.rotateZ(Math.sin(now * .09) * k * .3); cam.rotateX(Math.sin(now * .11) * k * .22); play.position.y = props.position.y = Math.abs(Math.sin(now * .03)) * k * 1.4; if (e >= 1) tre = null; }
     S.onframe?.();
     if (q) post.begin(); else R.setRenderTarget(null);
     R.render(sc, cam);
-    if (q) post.end(cam, S.cam ? cam.position.distanceTo(S.look) : 9, q);
+    if (q) post.end(cam, S.voo ? S.voo.foco || Math.max(2, cam.position.length()) : S.cam ? cam.position.distanceTo(S.look) : 9, q);
     // aparelho sofrendo: baixa a qualidade um degrau e lembra disso
     if (self.PAPO_Q == null && q && !document.hidden && real < .39) { slow = real > .03 ? slow + 1 : Math.max(0, slow - 2); if (++frames > 60 && slow > 45) { q--; slow = 0; frames = 0; try { localStorage['papo.q'] = q; } catch { /* sem armazenamento */ } layout(); } }
   });

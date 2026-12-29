@@ -19,7 +19,7 @@ export function rodadas(x) {
       d.querySelector('span').textContent = tr() ? (G.espia ? (dupla ? `Dupla de ${nameOf(i + 1 === 2 ? 0 : i + 1 === 3 ? 1 : 3)}` : pl(p.stack, 'ponto')) : dupla && meu(i + 1) ? 'Sua dupla' : 'Contra você') : '';
       if (!tr()) d.querySelector('span').innerHTML = !G.in[i + 1] ? 'Capotou 💤' : copos(p, t) + (p.bid != null && G.live ? ` <em>${p.made} de ${p.bid}</em>` : '') + (t.esp && G.live && !p.usou ? '<u title="Tem carta especial">★</u>' : '');
       e.plate.classList.toggle('vez', vez === i + 1); e.plate.classList.toggle('fora', !tr() && !G.in[i + 1]); e.bet.firstChild.replaceChildren();
-      const ab = (G.open[i + 1] || []).filter(c => tr() || !t.gone.includes(c)); if (ab.length) d.insertAdjacentHTML('beforeend', '<div class="mini">' + ab.map(c => x.cardEl(c)).join('') + '</div>');
+      const ab = ((innerWidth > 620 && innerHeight > 560 && G.vistas?.[i + 1]) || G.open[i + 1] || []).filter(c => tr() || !t.gone.includes(c)); if (ab.length) d.insertAdjacentHTML('beforeend', '<div class="mini">' + ab.map(c => x.cardEl(c)).join('') + '</div>');
     });
     const me = t.p[0], mine = vez === 0 && G.input, cego = t.ferro || t.testa; x.tags().me.bet.firstChild.replaceChildren();
     const f = c => tr() ? t.pw(c) : t.force(c); if (!cego && G.in[0]) me.cards.sort((a, b) => f(a) - f(b) || (a & 3) - (b & 3)); // da mais fraca para a mais forte; no escuro não, senão entrega a mão
@@ -69,13 +69,13 @@ export function rodadas(x) {
   // ---------- a mão ----------
   async function hand() {
     const G = x.G(), t = G.t, st = t.p.map(p => p.stack); G.hand++; G.fim = null; x.fresh(); t.hum = t.p.map((_, i) => !i || !!G.who[i]);
-    const k = tr() ? 3 : cartasNaMao(G.hand); t.start(G.d0, null, k); G.d0 = undefined; t.dealt = t.p.map((p, i) => [...(t.testa ? t.p.flatMap((q, j) => j === i ? [] : q.cards.map(c => 1000 + j * 100 + c)) : p.cards), ...(p.sp ? [100 + p.sp] : [])]); // a especial vai lacrada junto com as cartas
+    const k = tr() ? 3 : cartasNaMao(G.hand); t.start(G.d0, null, k); G.d0 = undefined; t.dealt = t.p.map((p, i) => [...(t.testa || p.fold ? t.p.flatMap((q, j) => j === i ? [] : q.cards.map(c => 1000 + j * 100 + c)) : p.cards), ...(p.sp ? [100 + p.sp] : [])]); // a especial vai lacrada junto com as cartas
     if (G.role === 'host') {
       const pub = x.pub(), cs = await guard(Promise.all(t.p.map((p, i) => G.who[i] && t.dealt[i].length ? x.seal(G.who[i].pub, t.dealt[i]) : 0)));
       G.log = { k: G.gid + '.' + G.hand, hd: { g: G.mode, v: t.vira, n: k, h: G.hand, d: t.dealer, sb: 5, st, m: G.m, mut: false, cs, cn: G.cen, rg: G.reg, ids: G.ids, nm: G.nm, w: x.whoList(), pub, tt: G.turn }, ev: [] }; x.publish();
       G.extra.splice(0).forEach(([i, s]) => x.speak(i, s));
     }
-    G.testa = t.testa ? t.p.map((p, i) => i ? p.cards[0] : null) : null; await begin(t.p[0].cards);
+    G.testa = t.testa ? t.p.map((p, i) => i ? p.cards[0] : null) : null; G.vistas = !t.testa && t.p[0].fold ? t.p.map(p => p.cards.slice()) : null; await begin(t.p[0].cards);
     while (t.phase !== 'end') {
       if (t.phase === 'trick') { send(['f']); await fecha(); continue; }
       const i = t.turn; if (t.testa && t.phase === 'play' && !t.p[i].sp) { await wait(t.tb.length ? 350 : 900); await pausa(apply({ type: 'play', c: t.p[i].cards[0] })); continue; } // sem escolha: a carta da testa cai sozinha
@@ -88,7 +88,7 @@ export function rodadas(x) {
     if (tr() && t.quente) say(t.ferro ? 'Mão de ferro! Todo mundo joga no escuro.' : G.espia ? `A dupla de ${nameOf(t.turn % 2)} está a uma mão de fechar`.replace('A dupla de ', n === 2 ? '' : 'A dupla de ') : `${meu(t.turn) ? 'Vocês estão' : 'Eles estão'} a uma mão de fechar`.replace('Vocês estão', n === 2 ? 'Você está' : 'Vocês estão').replace('Eles estão', n === 2 ? `${nameOf(1)} está` : 'Eles estão'), 2600);
     await guard(sc().dealer(t.dealer - 1)); G.sorte = false; if (t.vira != null && !G.lag && !document.hidden) { G.sorte = true; draw(); try { await sorteio(t.vira, tr()); } finally { G.sorte = false; } draw(); }
     let pronto = false; // animação atrasada não pode mexer na mão depois de distribuída
-    for (let k = 0; k < t.k; k++) for (let j = 1; j <= n; j++) { const i = (t.dealer + j) % n; if (t.p[i].fold) continue; snd.fx('card'); const p = sc().dealTo(i - 1, k, D(260), t.testa, G.testa?.[i]); await wait(t.k * n > 12 ? 55 : 95); if (!i) guard(p).then(() => { if (pronto) return; t.p[0].cards = cards.slice(0, k + 1); draw(); }).catch(() => {}); }
+    for (let k = 0; k < t.k; k++) for (let j = 1; j <= n; j++) { const i = (t.dealer + j) % n; if (t.p[i].fold) continue; snd.fx('card'); const p = sc().dealTo(i - 1, k, D(260), t.testa, G.testa?.[i] ?? G.vistas?.[i]?.[k]); await wait(t.k * n > 12 ? 55 : 95); if (!i) guard(p).then(() => { if (pronto) return; t.p[0].cards = cards.slice(0, k + 1); draw(); }).catch(() => {}); }
     await wait(320); pronto = true; t.p[0].cards = cards.slice(); draw();
   }
   const mao = () => { const t = T(); return t.tricks.length; };
@@ -211,7 +211,7 @@ export function rodadas(x) {
   // ---------- quem acompanha a mesa online ----------
   async function newHand(h, st) {
     const G = x.G(), t = G.t; G.fim = null; G.pubH = h.pub; x.fresh(); t.hum = t.p.map((_, i) => !!h.w[x.back(i)]); t.start(x.loc(h.d | 0), { vira: h.v == null ? null : h.v % 52 }, Math.min(5, h.n | 0));
-    let c = t.p[0].fold && !t.testa ? [] : (await guard(x.open(h.pub, h.cs[G.rot])) || []); const e = c.find(k => k > 100 && ESP[k - 100]); t.p[0].sp = t.esp && e ? e - 100 : 0; G.testa = null; if (t.testa) { G.testa = t.p.map(() => null); c.forEach(k => { if (k >= 1000) G.testa[x.loc((k - 1000) / 100 | 0)] = (k - 1000) % 100 % 52; }); c = t.p[0].fold ? [] : [-1]; } else c = c.filter(k => k < 52); t.p[0].cards = c; await begin(c); if (JOGO.includes(t.phase)) x.onTurn();
+    let c = (await guard(x.open(h.pub, h.cs[G.rot])) || []); const e = c.find(k => k > 100 && ESP[k - 100]); t.p[0].sp = t.esp && e ? e - 100 : 0; G.testa = null; if (t.testa) { G.testa = t.p.map(() => null); c.forEach(k => { if (k >= 1000) G.testa[x.loc((k - 1000) / 100 | 0)] = (k - 1000) % 100 % 52; }); c = t.p[0].fold ? [] : [-1]; } else { G.vistas = null; if (t.p[0].fold) { G.vistas = t.p.map(() => []); c.forEach(k => { if (k >= 1000) G.vistas[x.loc((k - 1000) / 100 | 0)]?.push((k - 1000) % 100 % 52); }); } c = t.p[0].fold ? [] : c.filter(k => k < 52); } t.p[0].cards = c; await begin(c); if (JOGO.includes(t.phase)) x.onTurn();
   }
   async function play(e) {
     const G = x.G(), t = G.t;
